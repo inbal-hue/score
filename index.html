@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>SCORE!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&family=Secular+One&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#1b1640; --bg2:#272059; --line:#4b4196; --ink:#fff7e8; --muted:#b9b2e0;
+    --a:#ff5d73; --b:#3a86ff; --y:#ffd23f; --card:#fff7e8; --cardInk:#1b1640;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif}
+  body{background:radial-gradient(circle at 15% 10%,#3a2d86 0,transparent 40%),radial-gradient(circle at 90% 90%,#3a1f5e 0,transparent 45%),var(--bg)}
+  button{font-family:inherit;cursor:pointer;border:0;color:inherit}
+
+  /* one-screen layout */
+  .app{max-width:520px;margin:0 auto;height:100vh;height:100dvh;padding:10px 12px 14px;display:flex;flex-direction:column;gap:12px}
+  header{display:flex;align-items:center;justify-content:space-between;flex:none}
+  .logo{font-family:"Secular One",Rubik,sans-serif;font-size:30px;color:var(--y);text-shadow:3px 3px 0 var(--a);transform:rotate(-3deg);direction:ltr}
+  .icons{display:flex;gap:6px}
+  .iconbtn{background:var(--bg2);width:38px;height:38px;border-radius:12px;font-size:17px}
+
+  .dj{flex:none;text-align:center;font-weight:500;font-size:13.5px;background:#2b2363;border-radius:12px;padding:7px 8px;line-height:1.35}
+  .dj b{font-weight:700}
+
+  /* board (digital mode) */
+  .board{flex:none;display:flex;direction:ltr;gap:3px;background:var(--bg2);padding:6px;border-radius:14px}
+  .goal{width:20px;border-radius:8px}
+  .goal.left{background:var(--b)} .goal.right{background:var(--a)}
+  .cell{flex:1;height:44px;border-radius:8px;background:#352c73;display:flex;align-items:center;justify-content:center}
+  .cell.mid{background:#4a3f99}
+  .cell.towardA{background:color-mix(in srgb,var(--a) 35%,#352c73)}
+  .cell.towardB{background:color-mix(in srgb,var(--b) 35%,#352c73)}
+  .bottle{width:20px;height:40px}
+  .bottle.bump{animation:bump .45s}
+  @keyframes bump{30%{transform:translateY(-8px) rotate(-12deg)}60%{transform:rotate(8deg)}}
+
+  /* answer card */
+  .scene{flex:none;height:clamp(170px,31dvh,240px);perspective:1200px;margin-top:auto}
+  .card{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d;cursor:pointer}
+  .card.hidden{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center}
+  .answer{background:var(--card);color:var(--cardInk);box-shadow:0 6px 0 #c9bfa8}
+  .answer .lbl{font-size:12px;color:#7a7399}
+  .answer .type{display:inline-block;margin:4px 0 6px;background:var(--y);padding:2px 12px;border-radius:99px;font-weight:700;font-size:12px}
+  .answer .src{font-family:"Secular One";font-size:clamp(22px,6.5vw,28px);line-height:1.15}
+  .answer .en{font-size:15px;font-weight:700;color:#5b5480;direction:ltr;margin-top:2px}
+  .answer .song{font-size:15px;font-weight:700;margin-top:10px;direction:ltr}
+  .answer .artist{font-size:13px;color:#5b5480;direction:ltr;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .answer .peek{margin-top:8px;font-size:11px;color:#9a93b8}
+  .cover{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,#ff5d73 0 18px,#ff6f83 18px 36px);box-shadow:0 6px 0 #b93a50}
+  .cover .q{font-family:"Secular One";font-size:80px;line-height:1;color:var(--y);text-shadow:4px 4px 0 var(--bg)}
+  .cover .tap{font-weight:700;margin-top:6px}
+
+  .play{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;background:#1ed760;color:#08130c;text-decoration:none;font-weight:900;font-size:17px;border-radius:14px;padding:12px}
+  .play.yt{background:#ff3b30;color:#fff}
+  .row{flex:none;display:flex;gap:8px}
+  .app > .row{margin-bottom:auto}
+  .hintbtn{flex:1;background:var(--bg2);border:2px solid var(--line);border-radius:14px;padding:11px;font-weight:700;font-size:15px}
+  .hintbtn .cnt{color:var(--y);font-size:12px;display:block;font-weight:500}
+  .next{flex:1;background:var(--y);color:var(--bg);border-radius:14px;padding:11px;font-weight:900;font-size:16px}
+
+  /* team buttons (digital mode) */
+  .teams{flex:none;display:flex;gap:8px;align-items:stretch}
+  .tbtn{flex:1;border-radius:16px;padding:10px 6px;font-weight:900;font-size:16px;box-shadow:0 5px 0 rgba(0,0,0,.35);line-height:1.2}
+  .tbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .tbtn small{display:block;font-weight:500;font-size:12px;opacity:.9}
+  .tbtn.a{background:var(--a);color:#fff} .tbtn.b{background:var(--b);color:#fff}
+  .dots{display:flex;gap:4px;justify-content:center;margin-top:4px}
+  .dot{width:9px;height:9px;border-radius:50%;border:2px solid currentColor}
+  .dot.on{background:currentColor}
+  .undo{width:44px;flex:none;background:transparent;border:2px solid var(--line);border-radius:14px;color:var(--muted);font-size:18px}
+
+  .digital-only{display:none}
+  body.digital .digital-only{display:flex}
+
+  /* overlays & sheets */
+  .overlay{position:fixed;inset:0;background:rgba(12,9,32,.82);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+  .overlay.show{display:flex}
+  .modal{background:var(--bg2);border-radius:22px;padding:20px;width:100%;max-width:460px;max-height:92dvh;overflow:auto}
+  .modal h2{font-family:"Secular One";font-size:26px;margin:2px 0 10px;text-align:center}
+  .modal .next{width:100%;margin-top:8px;padding:13px;flex:none}
+  .sheet{align-items:flex-end;padding:0}
+  .sheet .modal{border-radius:22px 22px 0 0;max-width:520px;max-height:85dvh}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+  .field label{font-size:13px;color:var(--muted)}
+  .field input,.field select,.field textarea{background:var(--bg);border:2px solid var(--line);color:var(--ink);border-radius:12px;padding:9px;font-family:inherit;font-size:15px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1 1 40%;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:9px 6px;font-weight:700;font-size:14px}
+  .seg button.on{background:var(--y);color:var(--bg);border-color:var(--y)}
+  .note{color:var(--muted);font-size:12px}
+  .ghost{width:100%;background:transparent;color:var(--muted);border:2px solid var(--line);border-radius:14px;padding:10px;font-size:14px;margin-top:8px}
+
+  .dj.team-A,.dj.team-B{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;padding:8px 10px}
+  .dj.team-A{background:var(--a)} .dj.team-B{background:var(--b)}
+  .djmain{font-size:15px}
+  .chip{font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;background:rgba(255,255,255,.92)}
+  .chip.cA{color:#c8304a} .chip.cB{color:#1f5fd1}
+
+  /* start screen */
+  .sec{--c:#fff;border-radius:18px;padding:10px;margin-bottom:10px;background:color-mix(in srgb,var(--c) 10%,transparent);border:2px solid color-mix(in srgb,var(--c) 45%,transparent)}
+  .gensec{--c:#ffd23f} .djsec{--c:#5ee6a8} .modesec{--c:#c58bff}
+  .sech{color:var(--c);font-weight:900;font-size:15px;margin:0 2px 8px}
+  .sech span{font-weight:500;font-size:12px;opacity:.8}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .opts button{background:var(--bg);border:2px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:14px;padding:8px 6px;font-weight:900;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:1px}
+  .opts button small{font-weight:500;font-size:11.5px;opacity:.8}
+  .opts button.on{background:var(--c);border-color:var(--c);color:var(--bg)}
+  .ico{font-size:clamp(26px,8vw,36px);line-height:1.15;display:block}
+  .ico.sm{font-size:26px}
+  .genrow{display:flex;align-items:center;gap:8px;width:100%;background:color-mix(in srgb,#ff9f43 12%,transparent);border:2px solid color-mix(in srgb,#ff9f43 50%,transparent);border-radius:16px;padding:11px 14px;font-weight:900;font-size:15px;color:#ff9f43;margin-bottom:2px}
+  .genrow b{flex:1;text-align:left;color:var(--ink);font-weight:700}
+  .genrow .chev{font-size:20px}
+  .catopts{--c:#ff9f43;gap:7px}
+  .catopts button{flex-direction:row;justify-content:flex-start;gap:8px;padding:8px 10px;font-size:14px;text-align:right}
+  .catopts .ico.sm{font-size:22px;display:inline}
+  #catsOverlay .modal{padding:16px 16px 18px}
+  #catsOverlay h2{margin:0 0 4px;font-size:22px}
+  .start{background:var(--bg);align-items:stretch;padding:0}
+  .start .modal{max-width:520px;margin:0 auto;border-radius:0;background:transparent;display:flex;flex-direction:column;justify-content:center;max-height:none;height:100vh;height:100dvh;overflow:hidden;padding:clamp(8px,2dvh,16px) 16px}
+  .start .logo{font-size:clamp(26px,6.5dvh,54px);text-align:center;margin-bottom:clamp(2px,1dvh,10px)}
+  /* start screen scales with the screen height so it never scrolls */
+  .start .sec{padding:clamp(5px,1.2dvh,10px);margin-bottom:clamp(5px,1.2dvh,10px)}
+  .start .sech{margin-bottom:clamp(3px,.9dvh,8px);font-size:clamp(13px,2dvh,15px)}
+  .start .opts{gap:clamp(4px,1dvh,8px)}
+  .start .opts button{padding:clamp(2px,.9dvh,8px) 4px;font-size:clamp(13px,2.1dvh,15px)}
+  .start .ico{font-size:clamp(16px,4.4dvh,36px)}
+  .start .genrow{padding:clamp(6px,1.4dvh,11px) 14px}
+  .start .next{padding:clamp(8px,1.8dvh,13px)}
+  .start .err{min-height:0}
+  @media (max-height:620px){ .start .opts button small{display:none} }
+  @media (max-height:520px){ .start .ico{display:none} }
+  .start .sub{text-align:center;color:var(--muted);margin:0 0 18px}
+  .gens button{padding:14px 6px;font-size:15px}
+  .gens button small{display:block;font-weight:500;font-size:12px;opacity:.8}
+  .err{color:var(--a);font-size:13px;text-align:center;min-height:18px}
+
+  /* hints sheet */
+  .facts{display:flex;flex-direction:column;gap:7px}
+  .fact{display:flex;align-items:center;gap:10px;background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 12px;text-align:right;width:100%}
+  .fact .k{color:var(--muted);font-size:12px;min-width:70px}
+  .fact .v{flex:1;font-weight:700;font-size:15px}
+  .fact .st{font-size:11px;color:var(--muted);white-space:nowrap}
+  .fact.given{border-color:var(--y);background:#332a6e}
+  .fact.given .st{color:var(--y)}
+
+  .rules ol{padding-inline-start:20px;line-height:1.55;margin:0} .rules li{margin-bottom:7px}
+  .songitem{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid #3b3280}
+  .songitem .t{flex:1;font-size:14px} .songitem .t small{display:block;color:var(--muted)}
+  .songitem button{background:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px}
+  .warn{color:var(--y)}
+  .big-emoji{font-size:56px;text-align:center}
+  .center{text-align:center;color:var(--muted)}
+  .toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);opacity:0;background:var(--y);color:var(--bg);font-weight:900;font-size:17px;padding:10px 18px;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:.3s;z-index:15;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .confetti{position:fixed;top:-20px;width:10px;height:16px;z-index:30;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="icons">
+      <button class="iconbtn" id="btnSettings" aria-label="הגדרות">⚙︎</button>
+      <button class="iconbtn" id="btnRules" aria-label="חוקים">?</button>
+      <button class="iconbtn" id="btnVoice" aria-label="קריין">🔊</button>
+      <button class="iconbtn" id="btnSongs" aria-label="שירים">♫</button>
+    </div>
+    <div class="logo">SCORE!</div>
+  </header>
+
+  <div class="dj" id="djBanner"></div>
+  <div class="board" id="board"></div>
+
+  <div class="scene"><div class="card" id="card">
+    <div class="face answer">
+      <div class="lbl">התשובה</div>
+      <span class="type" id="aType"></span>
+      <div class="src" id="aSrc"></div>
+      <div class="en" id="aEn"></div>
+      <div class="song" id="aSong"></div>
+      <div class="artist" id="aArtist"></div>
+      <div class="peek">הקישו כדי להסתיר</div>
+    </div>
+    <div class="face cover"><div class="q">?</div><div class="tap">הקישו כדי לראות (רק הדיג'יי!)</div></div>
+  </div></div>
+
+  <a class="play" id="playLink" href="#" target="_blank" rel="noopener">▶ נגנו בספוטיפיי</a>
+
+  <div class="row">
+    <button class="hintbtn" id="btnHints">💡 רמזים<span class="cnt" id="hintCnt"></span></button>
+    <button class="next" id="btnNext">שיר הבא ←</button>
+  </div>
+
+  <div class="teams">
+    <button class="tbtn a" id="awardA"></button>
+    <button class="undo" id="btnUndo" aria-label="ביטול">↶</button>
+    <button class="tbtn b" id="awardB"></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- start screen -->
+<div class="overlay start" id="startOverlay"><div class="modal">
+  <div class="logo">SCORE!</div>
+  <div class="sec gensec"><div class="sech">מי משחק היום? <span>בכל קבוצה נציג מכל דור</span></div>
+    <div class="opts four" id="startGens"></div></div>
+  <div class="sec djsec"><div class="sech">הדיג'יי</div>
+    <div class="opts" id="startDj">
+      <button data-v="rotate"><span class="ico" data-art="dj-rotate">🔄</span>מתחלף<small>כל שיר מקבוצה אחרת</small></button>
+      <button data-v="fixed"><span class="ico" data-art="dj-fixed">🎧</span>קבוע<small>אותו אחד כל המשחק</small></button></div></div>
+  <div class="err" id="startErr"></div>
+  <button class="genrow" id="startCats"><span>🎬 ז'אנרים</span><b id="catsSummary">הכול</b><span class="chev">‹</span></button>
+  <button class="next" id="startGo">יאללה, מתחילים!</button>
+</div></div>
+
+<!-- genres sheet -->
+<div class="overlay sheet" id="catsOverlay"><div class="modal">
+  <h2>ז'אנרים</h2>
+  <p class="center" style="margin:0 0 10px;font-size:13px">השירים יגיעו רק מהז'אנרים שסימנתם</p>
+  <div class="row" style="margin-bottom:10px"><button class="ghost" id="catsAll" style="margin:0">סמנו הכול</button><button class="ghost" id="catsNone" style="margin:0">נקו הכול</button></div>
+  <div class="opts catopts" id="catsList"></div>
+  <div class="err" id="catsErr"></div>
+  <button class="next" id="catsSave">שמירה</button>
+</div></div>
+
+<!-- hints sheet -->
+<div class="overlay sheet" id="hintsOverlay"><div class="modal">
+  <h2>רמזים</h2>
+  <p class="center" style="margin:-4px 0 12px;font-size:13px">בחרו מה לתת. הקישו על רמז כדי לסמן שנאמר.</p>
+  <div class="facts" id="facts"></div>
+  <button class="next" id="closeHints">חזרה למשחק</button>
+</div></div>
+
+<!-- win (digital) -->
+<div class="overlay" id="winOverlay"><div class="modal">
+  <div class="big-emoji">🍾</div>
+  <h2 id="winTitle"></h2>
+  <p class="center" id="winText"></p>
+  <button class="next" id="winBtn"></button>
+</div></div>
+
+<!-- rules -->
+<div class="overlay" id="rulesOverlay"><div class="modal rules">
+  <h2>איך משחקים</h2>
+  <ol>
+    <li>מתחלקים לשתי קבוצות, כך שבכל קבוצה יש נציג מכל דור, ובוחרים דיג'יי. רק הדיג'יי רואה את המסך.</li>
+    <li>הלוח באפליקציה מראה איפה הבקבוק. אם יש לכם לוח ובקבוק אמיתיים, אפשר להזיז גם אותם.</li>
+    <li>הדיג'יי מנגן שיר. צריך לזהות <b>מאיזה סרט, סדרה או משחק</b> הוא, ולא את שם השיר.</li>
+    <li>מותר לנחש כמה שרוצים, בלי תור.</li>
+    <li>כששתי הקבוצות נתקעות, הדיג'יי נותן רמז. הרמזים בחינם, כי כולם שומעים אותם.</li>
+    <li>הקבוצה שמזהה ראשונה מקבלת צעד: הדיג'יי לוחץ על הכפתור שלה, והבקבוק זז לכיוונה. 5 צעדים לוקחים את הסיבוב.</li>
+    <li>תיקו? הצעד הולך לקבוצה שהדיג'יי <b>לא</b> ממנה.</li>
+  </ol>
+  <button class="next" id="closeRules">הבנו!</button>
+</div></div>
+
+<!-- settings -->
+<div class="overlay" id="setOverlay"><div class="modal">
+  <h2>הגדרות</h2>
+  <div class="field"><label>שם הקבוצה האדומה</label><input id="inA"></div>
+  <div class="field"><label>שם הקבוצה הכחולה</label><input id="inB"></div>
+  <div class="field"><label>כמה סיבובים צריך לנצח</label>
+    <div class="seg" id="segRounds"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+  <div class="field"><label>שירים מקומיים</label>
+    <div class="seg" id="segCountry"><button data-v="IL">ישראל 🇮🇱</button><button data-v="global">רק בינלאומי 🌍</button></div>
+    <small class="note">נבחר אוטומטית לפי שפת הטלפון</small></div>
+  <button class="next" id="setSave">שמירה</button>
+  <button class="ghost" id="newGame">משחק חדש</button>
+</div></div>
+
+<!-- songs -->
+<div class="overlay" id="songsOverlay"><div class="modal">
+  <h2>השירים</h2>
+  <p class="center" style="font-size:13px">שירים שתוסיפו כאן נשמרים רק בדפדפן הזה.</p>
+  <button class="next" id="addSong">+ הוספת שיר</button>
+  <div id="songList"></div>
+  <button class="ghost" id="closeSongs">סגירה</button>
+</div></div>
+
+<!-- edit song -->
+<div class="overlay" id="editOverlay"><div class="modal">
+  <h2 id="editTitle">שיר</h2>
+  <div class="field"><label>מאיזה סרט / סדרה / משחק (זו התשובה)</label><input id="eSource"></div>
+  <div class="field"><label>השם באנגלית</label><input id="eSourceEn" dir="ltr"></div>
+  <div class="field"><label>סוג</label><select id="eType"><option>סרט</option><option>סדרה</option><option>משחק</option></select></div>
+  <div class="field"><label>שם השיר</label><input id="eTitle"></div>
+  <div class="field"><label>מבצע/ת</label><input id="eArtist"></div>
+  <div class="field"><label>שנה</label><input id="eYear" inputmode="numeric"></div>
+  <div class="field"><label>ז'אנר</label><input id="eGenre"></div>
+  <div class="field"><label>כוכב/ת או דמות ראשית</label><input id="eStar"></div>
+  <div class="field"><label>במאי/ת או יוצר/ת</label><input id="eDirector"></div>
+  <div class="field"><label>על מה זה (משפט אחד, בלי לגלות את השם)</label><textarea id="ePlot" rows="2"></textarea></div>
+  <div class="field"><label>מי מכיר את זה?</label><div class="seg" id="eGens"></div></div>
+  <div class="field"><label>ז'אנרים</label><div class="seg" id="eCats"></div></div>
+  <div class="field"><label>קישור לשיר: ספוטיפיי או יוטיוב (לא חובה)</label><input id="eLink" dir="ltr" placeholder="https://open.spotify.com/track/... או https://youtu.be/..."></div>
+  <button class="next" id="eSave">שמירה</button>
+  <div class="row" style="margin-top:8px"><button class="ghost" id="eDelete" style="margin:0">מחיקה</button><button class="ghost" id="eCancel" style="margin:0">ביטול</button></div>
+</div></div>
+
+<script>
+const DEFAULT_SONGS = [
+{"id": "t2", "title": "Sixteen Going On Seventeen", "artist": "Charmian Carr, Dan Truhitte", "source": "צלילי המוזיקה", "sourceEn": "The Sound of Music", "type": "סרט", "year": "1965", "genre": "מחזות זמר, דרמה", "star": "ג'ולי אנדרוז", "director": "רוברט וייז", "plot": "אומנת צעירה מגיעה לבית של קצין אלמן עם שבעה ילדים באוסטריה", "cats": ["musical", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/4w0B2qq8asWtatQ4z6ezid"},
+{"id": "t3", "title": "My Favorite Things", "artist": "Julie Andrews", "source": "צלילי המוזיקה", "sourceEn": "The Sound of Music", "type": "סרט", "year": "1965", "genre": "מחזות זמר, דרמה", "star": "ג'ולי אנדרוז", "director": "רוברט וייז", "plot": "אומנת צעירה מלמדת שבעה ילדים לשיר, רגע לפני שהנאצים מגיעים", "cats": ["musical", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/4IGXfhZYM3gFQVcNtWQ9pB"},
+{"id": "t4", "title": "He's a Pirate", "artist": "Klaus Badelt", "source": "שודדי הקאריביים", "sourceEn": "Pirates of the Caribbean", "type": "סרט", "year": "2003", "genre": "אקשן והרפתקאות, קומדיה", "star": "ג'וני דפ (ג'ק ספארו)", "director": "גור ורבינסקי", "plot": "פיראט אקסצנטרי רודף אחרי ספינה שהצוות שלה מקולל", "cats": ["action", "comedy"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/4AD2dterIUjNt1LFNI9Bvi"},
+{"id": "t5", "title": "Time", "artist": "Hans Zimmer", "source": "התחלה", "sourceEn": "Inception", "type": "סרט", "year": "2010", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "לאונרדו דיקפריו", "director": "כריסטופר נולאן", "plot": "גנבים שנכנסים לחלומות של אנשים כדי לשתול בהם רעיון", "cats": ["scifi", "action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/6ZFbXIJkuI1dVNWvzJzown"},
+{"id": "t6", "title": "Star Wars (Main Theme)", "artist": "John Williams, London Symphony Orchestra", "source": "מלחמת הכוכבים", "sourceEn": "Star Wars", "type": "סרט", "year": "1977", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "מארק המיל (לוק סקייווקר)", "director": "ג'ורג' לוקאס", "plot": "נער מכוכב מדברי מצטרף למורדים נגד אימפריה גלקטית", "cats": ["scifi", "action"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/7a9UUo3zfID7Ik2fTQjRLi"},
+{"id": "t7", "title": "Jaws", "artist": "John Williams", "source": "מלתעות", "sourceEn": "Jaws", "type": "סרט", "year": "1975", "genre": "דרמה", "star": "רוי שיידר", "director": "סטיבן ספילברג", "plot": "כריש ענק מטיל אימה על עיירת חוף בקיץ", "cats": ["drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/1iCmwaGmFJHML55zRaqVaC"},
+{"id": "t8", "title": "Back To The Future", "artist": "The Outatime Orchestra", "source": "בחזרה לעתיד", "sourceEn": "Back to the Future", "type": "סרט", "year": "1985", "genre": "מדע בדיוני ופנטזיה, קומדיה", "star": "מייקל ג'יי פוקס (מרטי מקפליי)", "director": "רוברט זמקיס", "plot": "נער נוסע בזמן במכונית דלוריאן ופוגש את ההורים שלו בצעירותם", "cats": ["scifi", "comedy"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/7kjMRvLo3XRtpbbwDNE7V8"},
+{"id": "t9", "title": "Flying Theme", "artist": "John Williams, London Symphony Orchestra", "source": "אי.טי. חבר מכוכב אחר", "sourceEn": "E.T. the Extra-Terrestrial", "type": "סרט", "year": "1982", "genre": "מדע בדיוני ופנטזיה, דרמה", "star": "הנרי תומאס", "director": "סטיבן ספילברג", "plot": "ילד מסתיר בבית חייזר קטן שרוצה לחזור הביתה", "cats": ["scifi", "drama"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/4J9mulgiRlkkgdAONNVGQv"},
+{"id": "t10", "title": "The Avengers", "artist": "Alan Silvestri", "source": "הנוקמים", "sourceEn": "The Avengers", "type": "סרט", "year": "2012", "genre": "גיבורי על, אקשן והרפתקאות, מדע בדיוני ופנטזיה", "star": "רוברט דאוני ג'וניור", "director": "ג'וס ווידון", "plot": "גיבורי על מתאחדים לראשונה כדי לעצור פלישה מהחלל", "cats": ["heroes", "action", "scifi"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/5SXsXjVJCWeJuf7FHvgBYR"},
+{"id": "t11", "title": "Hedwig's Theme", "artist": "John Williams", "source": "הארי פוטר ואבן החכמים", "sourceEn": "Harry Potter and the Sorcerer's Stone", "type": "סרט", "year": "2001", "genre": "מדע בדיוני ופנטזיה", "star": "דניאל רדקליף", "director": "כריס קולומבוס", "plot": "יתום מגלה ביום הולדתו ה-11 שהוא קוסם, ונוסע לבית ספר לכישוף", "cats": ["scifi"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/1n8NKQRg8LVHy7oUhUgbFF"},
+{"id": "t12", "title": "James Bond Theme", "artist": "John Barry, Monty Norman", "source": "ג'יימס בונד", "sourceEn": "James Bond (Dr. No)", "type": "סרט", "year": "1962", "genre": "אקשן והרפתקאות", "star": "שון קונרי", "director": "טרנס יאנג", "plot": "סוכן בריטי עם רישיון להרוג. זה הסרט הראשון בסדרה", "cats": ["action"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/2VSFOKsNSH9dBQ8BIZ8o2m"},
+{"id": "t13", "title": "The Good, The Bad And The Ugly", "artist": "Ennio Morricone", "source": "הטוב, הרע והמכוער", "sourceEn": "The Good, the Bad and the Ugly", "type": "סרט", "year": "1966", "genre": "אקשן והרפתקאות", "star": "קלינט איסטווד", "director": "סרג'ו לאונה", "plot": "שלושה אקדוחנים במערב הפרוע רודפים אחרי אוצר זהב קבור", "cats": ["action"], "gens": ["adults"], "link": "https://open.spotify.com/track/1JSIWsJfxOji0FrxFcxdCK"},
+{"id": "t14", "title": "I'm Forrest... Forrest Gump", "artist": "Alan Silvestri", "source": "פורסט גאמפ", "sourceEn": "Forrest Gump", "type": "סרט", "year": "1994", "genre": "דרמה, קומדיה", "star": "טום הנקס", "director": "רוברט זמקיס", "plot": "איש תמים עם לב גדול מוצא את עצמו ברגעים הגדולים של ההיסטוריה האמריקאית", "cats": ["drama", "comedy"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/1ijrMIqQvZNsnoqGukPzFD"},
+{"id": "t15", "title": "Theme From Jurassic Park", "artist": "John Williams", "source": "פארק היורה", "sourceEn": "Jurassic Park", "type": "סרט", "year": "1993", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "סם ניל", "director": "סטיבן ספילברג", "plot": "פארק שעשועים עם דינוזאורים אמיתיים, ומה יכול כבר להשתבש", "cats": ["scifi", "action"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/0BTVwaI1VUhUd1SXGtTzFf"},
+{"id": "t16", "title": "Take Me or Leave Me", "artist": "Idina Menzel, Tracie Thoms", "source": "רנט", "sourceEn": "Rent", "type": "סרט", "year": "2005", "genre": "מחזות זמר, דרמה", "star": "אידינה מנזל", "director": "כריס קולומבוס", "plot": "חבורת אמנים צעירים וחסרי כסף בניו יורק מנסים לשרוד שנה אחת", "cats": ["musical", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/0E1NL6gkv5aQKGNjJfBE3A"},
+{"id": "t17", "title": "Defying Gravity", "artist": "Stephen Schwartz, Kristin Chenoweth, Idina Menzel, Stephen Oremus", "source": "מרשעת", "sourceEn": "Wicked", "type": "מחזמר", "year": "2003", "genre": "מחזות זמר", "star": "אידינה מנזל וקריסטין צ'נוות'", "director": "סטיבן שוורץ (מוזיקה)", "plot": "הסיפור שלא סיפרו על המכשפה הירוקה מארץ עוץ, לפני שדורותי הגיעה", "cats": ["musical"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/0yM3VmM8gHEVGViKvAbQkc"},
+{"id": "t18", "title": "Le Festin", "artist": "Camille, Michael Giacchino", "source": "רטטוי", "sourceEn": "Ratatouille", "type": "סרט", "year": "2007", "genre": "אנימציה, קומדיה", "star": "רמי העכברוש", "director": "בראד בירד", "plot": "עכברוש שחולם להיות שף במסעדה בפריז", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/02JIdsrod3BYucThfUFDUX"},
+{"id": "t19", "title": "You're The One That I Want", "artist": "John Travolta, Olivia Newton-John", "source": "גריז", "sourceEn": "Grease", "type": "סרט", "year": "1978", "genre": "מחזות זמר, קומדיה", "star": "ג'ון טרבולטה ואוליביה ניוטון-ג'ון", "director": "רנדל קלייזר", "plot": "רומן קיץ בין חבר כנופיה מגניב לבחורה טובה, בתיכון של שנות ה-50", "cats": ["musical", "comedy"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/0B9x2BRHqj3Qer7biM3pU3"},
+{"id": "t20", "title": "Deliver Us", "artist": "Ofra Haza, Eden Riegel", "source": "נסיך מצרים", "sourceEn": "The Prince of Egypt", "type": "סרט", "year": "1998", "genre": "אנימציה, מחזות זמר, דרמה", "star": "משה", "director": "ברנדה צ'פמן, סטיב היקנר וסיימון וולס", "plot": "סיפור יציאת מצרים באנימציה, עם שיר של עפרה חזה", "cats": ["animation", "musical", "drama"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/2q3X0uc2XpGruqitKOm3xa"},
+{"id": "t21", "title": "You'll Be In My Heart", "artist": "Phil Collins, Disney", "source": "טרזן", "sourceEn": "Tarzan", "type": "סרט", "year": "1999", "genre": "אנימציה, אקשן והרפתקאות", "star": "טרזן", "director": "כריס באק וקווין לימה", "plot": "תינוק שגדל אצל גורילות בג'ונגל פוגש בני אדם בפעם הראשונה", "cats": ["animation", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/4Y8vb1uy9IjM2V1hqvrAid"},
+{"id": "t22", "title": "Colors of the Wind", "artist": "Judy Kuhn", "source": "פוקהונטס", "sourceEn": "Pocahontas", "type": "סרט", "year": "1995", "genre": "אנימציה, מחזות זמר", "star": "פוקהונטס", "director": "מייק גבריאל ואריק גולדברג", "plot": "בת של צ'יף אינדיאני מתאהבת במתיישב אנגלי", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/1OYOLWqKmhkFIx2KC9ek1a"},
+{"id": "t23", "title": "How Far I'll Go", "artist": "Auli'i Cravalho, Disney", "source": "מואנה", "sourceEn": "Moana", "type": "סרט", "year": "2016", "genre": "אנימציה, מחזות זמר, אקשן והרפתקאות", "star": "מואנה ומאווי", "director": "רון קלמנטס וג'ון מאסקר", "plot": "בת של צ'יף באי בפולינזיה מפליגה לבד לאוקיינוס כדי להציל את העם שלה", "cats": ["animation", "musical", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6mb6lVLNrcUgLnEN8QnDJd"},
+{"id": "t24", "title": "I'll Make a Man Out of You", "artist": "Donny Osmond, Chorus - Mulan, Disney", "source": "מולאן", "sourceEn": "Mulan", "type": "סרט", "year": "1998", "genre": "אנימציה, מחזות זמר, אקשן והרפתקאות", "star": "מולאן", "director": "טוני בנקרופט ובארי קוק", "plot": "נערה סינית מתחפשת לגבר ומתגייסת לצבא במקום אביה", "cats": ["animation", "musical", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/28UMEtwyUUy5u0UWOVHwiI"},
+{"id": "t25", "title": "Let It Go", "artist": "Idina Menzel, Disney", "source": "לשבור את הקרח", "sourceEn": "Frozen", "type": "סרט", "year": "2013", "genre": "אנימציה, מחזות זמר", "star": "אלזה ואנה", "director": "כריס באק וג'ניפר לי", "plot": "מלכה עם כוח לייצר קרח מקפיאה בטעות את כל הממלכה", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/0qcr5FMsEO85NAQjrlDRKo"},
+{"id": "t26", "title": "Touch The Sky", "artist": "Julie Fowlis", "source": "אמיצה", "sourceEn": "Brave", "type": "סרט", "year": "2012", "genre": "אנימציה, אקשן והרפתקאות", "star": "מרידה", "director": "מארק אנדרוז וברנדה צ'פמן", "plot": "נסיכה סקוטית עם קשת וחץ, שלא רוצה להתחתן, הופכת בטעות את אמא שלה לדובה", "cats": ["animation", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/5yyqx4brn6Bm9U1Rj9ENnz"},
+{"id": "t27", "title": "Almost There", "artist": "Anika Noni Rose", "source": "הנסיכה והצפרדע", "sourceEn": "The Princess and the Frog", "type": "סרט", "year": "2009", "genre": "אנימציה, מחזות זמר", "star": "טיאנה", "director": "רון קלמנטס וג'ון מאסקר", "plot": "מלצרית בניו אורלינס שחולמת על מסעדה מנשקת צפרדע והופכת לצפרדע בעצמה", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/2GLyruWagsv8o7aGNXboH1"},
+{"id": "t28", "title": "Breaking Free", "artist": "Troy, Gabriella, Disney", "source": "היי סקול מיוזיקל", "sourceEn": "High School Musical", "type": "סרט", "year": "2006", "genre": "מחזות זמר", "star": "זאק אפרון ונסה הדג'נס", "director": "קני אורטגה", "plot": "כוכב כדורסל וגאונה של מתמטיקה מגלים שהם אוהבים לשיר יחד", "cats": ["musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7gF9RfiO8nBhFhBkLuiUrb"},
+{"id": "t29", "title": "Cups", "artist": "Anna Kendrick", "source": "פיץ' פרפקט", "sourceEn": "Pitch Perfect", "type": "סרט", "year": "2012", "genre": "מחזות זמר, קומדיה", "star": "אנה קנדריק", "director": "ג'ייסון מור", "plot": "סטודנטית מצטרפת ללהקת אקפלה של בנות בקולג'", "cats": ["musical", "comedy"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/7FSRqo6WcCBpGbrOkCOiky"},
+{"id": "t30", "title": "Aquarius", "artist": "London Music Works, Emma Kershaw", "source": "שיער", "sourceEn": "Hair", "type": "סרט", "year": "1979", "genre": "מחזות זמר", "star": "טריט וויליאמס", "director": "מילוש פורמן", "plot": "חבורת היפים בניו יורק בזמן מלחמת וייטנאם", "cats": ["musical"], "gens": ["adults"], "link": "https://open.spotify.com/track/3qcPhG6lwbZda63FSjB0r4"},
+{"id": "t31", "title": "(I've Had) The Time of My Life", "artist": "Bill Medley, Jennifer Warnes", "source": "ריקוד מושחת", "sourceEn": "Dirty Dancing", "type": "סרט", "year": "1987", "genre": "דרמה, מחזות זמר", "star": "פטריק סווייזי וג'ניפר גריי", "director": "אמיל ארדולינו", "plot": "נערה בחופשה משפחתית מתאהבת במדריך הריקודים של המלון", "cats": ["drama", "musical"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/5UqqOfFa9DYXALpCCF8VwB"},
+{"id": "t32", "title": "Lay All Your Love On Me", "artist": "Dominic Cooper, Amanda Seyfried", "source": "ממה מיה!", "sourceEn": "Mamma Mia!", "type": "סרט", "year": "2008", "genre": "מחזות זמר, קומדיה", "star": "מריל סטריפ ואמנדה סייפריד", "director": "פילידה לויד", "plot": "כלה על אי יווני מזמינה לחתונה שלושה גברים, כי אחד מהם אבא שלה", "cats": ["musical", "comedy"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/74wySERHHxB8Ul9A0CNBla"},
+{"id": "t33", "title": "Shallow", "artist": "Lady Gaga, Bradley Cooper", "source": "נולד כוכב", "sourceEn": "A Star Is Born", "type": "סרט", "year": "2018", "genre": "מחזות זמר, דרמה", "star": "ליידי גאגא ובראדלי קופר", "director": "בראדלי קופר", "plot": "כוכב רוק מגלה זמרת מוכשרת, וככל שהיא עולה הוא שוקע", "cats": ["musical", "drama"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/6QfS2wq5sSC1xAJCQsTSlj"},
+{"id": "t34", "title": "You've Got a Friend in Me", "artist": "Randy Newman", "source": "צעצוע של סיפור", "sourceEn": "Toy Story", "type": "סרט", "year": "1995", "genre": "אנימציה, קומדיה", "star": "וודי ובאז שנות אור", "director": "ג'ון לאסטר", "plot": "צעצועים שמתעוררים לחיים כשאף אחד לא מסתכל", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/2stkLJ0JNcXkIRDNF3ld6c"},
+{"id": "t35", "title": "The Best of Both Worlds", "artist": "Hannah Montana", "source": "האנה מונטנה", "sourceEn": "Hannah Montana", "type": "סדרה", "year": "2006", "genre": "קומדיה, מחזות זמר, סדרות", "star": "מיילי סיירוס", "director": "מייקל פוריירס ובארי אוברנל", "plot": "נערה רגילה ביום, ובלילה כוכבת פופ עם פאה בלונדינית", "cats": ["comedy", "musical", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6Z0F3Mqj7tq1CBZo5qMlUg"},
+{"id": "t36", "title": "I Found A Way", "artist": "Geek Music", "source": "דרייק וג'וש", "sourceEn": "Drake & Josh", "type": "סדרה", "year": "2004", "genre": "קומדיה, סדרות", "star": "דרייק בל וג'וש פק", "director": "דן שניידר", "plot": "שני אחים חורגים הפוכים לגמרי חולקים חדר", "cats": ["comedy", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/4FaTjqmvwUvkofRqOuAlvK"},
+{"id": "t37", "title": "Avatar: The Last Airbender", "artist": "Jeremy Zuckerman", "source": "אווטאר: כשף האוויר האחרון", "sourceEn": "Avatar: The Last Airbender", "type": "סדרה", "year": "2005", "genre": "אנימציה, אקשן והרפתקאות, מדע בדיוני ופנטזיה, סדרות", "star": "אנג", "director": "מייקל דאנטה דימרטינו ובראיין קונייצקו", "plot": "נער שהוא האחרון מבני האוויר חייב להשתלט על כל ארבעת היסודות", "cats": ["animation", "action", "scifi", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6K7gcKToCb3eWshnhTt857"},
+{"id": "t38", "title": "I'll Be There for You", "artist": "The Rembrandts", "source": "חברים", "sourceEn": "Friends", "type": "סדרה", "year": "1994", "genre": "קומדיה, סדרות", "star": "ג'ניפר אניסטון, מתיו פרי ועוד", "director": "דיוויד קריין ומרתה קאופמן", "plot": "שישה חברים בניו יורק, דירה אחת וספה אחת בבית קפה", "cats": ["comedy", "series"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/15tHagkk8z306XkyOHqiip"},
+{"id": "t39", "title": "Cash Shop", "artist": "Arcade Player", "source": "מייפל סטורי", "sourceEn": "MapleStory", "type": "משחק", "year": "2003", "genre": "משחקי וידאו", "star": "", "director": "נקסון", "plot": "משחק רשת קוריאני דו-ממדי, עם חנות מטבעות", "cats": ["games"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/0BISTkoIhYq46qtRRVjLvn"},
+{"id": "t40", "title": "Ezio's Family", "artist": "Jesper Kyd, Assassin's Creed", "source": "אססינס קריד 2", "sourceEn": "Assassin's Creed II", "type": "משחק", "year": "2009", "genre": "משחקי וידאו, אקשן והרפתקאות", "star": "אציו אודיטורה", "director": "יוביסופט", "plot": "מתנקש צעיר באיטליה של הרנסנס נוקם את מות משפחתו", "cats": ["games", "action"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/05UMQXFCsa9oPnLgfJHVyF"},
+{"id": "t41", "title": "Icy Tower (Theme)", "artist": "Icy Tower", "source": "אייסי טאואר", "sourceEn": "Icy Tower", "type": "משחק", "year": "2001", "genre": "משחקי וידאו", "star": "הרולד", "director": "Free Lunch Design", "plot": "דמות קופצת על מדפים במגדל קרח, כמה שיותר גבוה", "cats": ["games"], "gens": ["teens", "young"], "link": "https://www.youtube.com/watch?v=j2VTrL2p3u0"},
+{"id": "t42", "title": "Enemy (with JID)", "artist": "Imagine Dragons, JID, Arcane, League of Legends", "source": "ארקיין", "sourceEn": "Arcane", "type": "סדרה", "year": "2021", "genre": "אנימציה, אקשן והרפתקאות, מדע בדיוני ופנטזיה, סדרות", "star": "ויי וג'ינקס", "director": "כריסטיאן לינקה ואלכס ייה", "plot": "שתי אחיות בעיר מחולקת, מבוססת על משחק מחשב מפורסם", "cats": ["animation", "action", "scifi", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/3CIyK1V4JEJkg02E4EJnDl"},
+{"id": "t43", "title": "The Last of Us", "artist": "Gustavo Santaolalla", "source": "The Last of Us", "sourceEn": "", "type": "משחק", "year": "2013", "genre": "משחקי וידאו, אקשן והרפתקאות, דרמה", "star": "ג'ואל ואלי", "director": "נוטי דוג", "plot": "אחרי מגפה שהפכה אנשים ליצורים, מבריח מלווה נערה מחוסנת. יש גם סדרה", "cats": ["games", "action", "drama"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/285ieonEuLkll3zknYK2TY"},
+{"id": "t44", "title": "Title Theme", "artist": "Sleeping Phoenix", "source": "האגדה של זלדה: אוקרינת הזמן", "sourceEn": "The Legend of Zelda: Ocarina of Time", "type": "משחק", "year": "1998", "genre": "משחקי וידאו, אקשן והרפתקאות", "star": "לינק", "director": "נינטנדו", "plot": "גיבור עם כובע ירוק נוסע בזמן בעזרת חליל כדי להציל נסיכה", "cats": ["games", "action"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/294vYMmoDrChorAAjn16PA"},
+{"id": "t45", "title": "Skyfall", "artist": "Adele", "source": "סקייפול", "sourceEn": "Skyfall", "type": "סרט", "year": "2012", "genre": "אקשן והרפתקאות", "star": "דניאל קרייג", "director": "סם מנדס", "plot": "סוכן בריטי מגן על הבוסית שלו מסוכן לשעבר שרוצה לנקום בה", "cats": ["action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/6VObnIkLVruX4UVyxWhlqm"},
+{"id": "t46", "title": "Theme from Superman", "artist": "John Williams", "source": "סופרמן", "sourceEn": "Superman", "type": "סרט", "year": "1978", "genre": "גיבורי על, אקשן והרפתקאות, מדע בדיוני ופנטזיה", "star": "כריסטופר ריב", "director": "ריצ'רד דונר", "plot": "תינוק מכוכב שהושמד גדל בחווה בקנזס והופך לגיבור על", "cats": ["heroes", "action", "scifi"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/4tABZngfyleLXr5wxHgRxZ"},
+{"id": "t47", "title": "Only The Beginning of The Adventure", "artist": "Harry Gregson-Williams", "source": "נרניה: האריה, המכשפה וארון הבגדים", "sourceEn": "The Chronicles of Narnia", "type": "סרט", "year": "2005", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "ארבעה אחים", "director": "אנדרו אדמסון", "plot": "ארבעה אחים נכנסים לארון בגדים ומגיעים לממלכה קפואה", "cats": ["scifi", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7zY46aSULMG2pDG2fMlaI7"},
+{"id": "t48", "title": "The Office - Main Theme", "artist": "Geek Music", "source": "המשרד", "sourceEn": "The Office", "type": "סדרה", "year": "2005", "genre": "קומדיה, סדרות", "star": "סטיב קארל", "director": "גרג דניאלס", "plot": "סדרה דוקומנטרית מבוימת על עובדי משרד משעמם ובוס מביך", "cats": ["comedy", "series"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/5qxv6jEm7CMgP663kw09OP"},
+{"id": "t49", "title": "Today is Gonna be a Great Day", "artist": "Bowling For Soup", "source": "פיניאס ופרב", "sourceEn": "Phineas and Ferb", "type": "סדרה", "year": "2007", "genre": "אנימציה, קומדיה, סדרות", "star": "פיניאס, פרב ופרי הברווזן", "director": "דן פובנמייר וג'ף 'סוואמפי' מארש", "plot": "שני אחים מבלים כל יום של חופש הגדול בבניית המצאות מטורפות", "cats": ["animation", "comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/0c4iyKlYuKOVqA0yQfxvoN"},
+{"id": "t50", "title": "All That Jazz", "artist": "Chicago Ensemble (1997)", "source": "שיקגו", "sourceEn": "Chicago", "type": "סרט", "year": "2002", "genre": "מחזות זמר, דרמה", "star": "רנה זלווגר וקתרין זיטה-ג'ונס", "director": "רוב מרשל", "plot": "שתי רוצחות בכלא בשנות ה-20 נלחמות על תשומת הלב של העיתונות", "cats": ["musical", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/3nAuX0TA8yhqsPDHO8ybFe"},
+{"id": "t51", "title": "West Side Story: Act I: America", "artist": "Leonard Bernstein, West Side Story Ensemble (Original Motion Picture Soundtrack), Johnny Green, West Side Story Orchestra", "source": "סיפור הפרברים", "sourceEn": "West Side Story", "type": "סרט", "year": "1961", "genre": "מחזות זמר, דרמה", "star": "נטלי ווד", "director": "רוברט וייז וג'רום רובינס", "plot": "רומיאו ויוליה בניו יורק, בין שתי כנופיות רחוב", "cats": ["musical", "drama"], "gens": ["adults"], "link": "https://open.spotify.com/track/1RZ6jzlPeEaDeKYe7IJ792"},
+{"id": "t52", "title": "Electricity", "artist": "Original Cast of Billy Elliot", "source": "בילי אליוט", "sourceEn": "Billy Elliot", "type": "מחזמר", "year": "2005", "genre": "מחזות זמר, דרמה", "star": "בילי", "director": "אלטון ג'ון (מוזיקה)", "plot": "בן של כורה פחם באנגליה רוצה להיות רקדן בלט במקום מתאגרף", "cats": ["musical", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/185kYDE4tOe1dR3ljVMUeG"},
+{"id": "t53", "title": "My Heart Will Go On", "artist": "Céline Dion", "source": "טיטאניק", "sourceEn": "Titanic", "type": "סרט", "year": "1997", "genre": "דרמה", "star": "לאונרדו דיקפריו וקייט וינסלט", "director": "ג'יימס קמרון", "plot": "אהבה בין עשירה לצייר עני על ספינה שלא אמורה לטבוע", "cats": ["drama"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/33LC84JgLvK2KuW43MfaNq"},
+{"id": "t54", "title": "Singin' in the Rain", "artist": "Gene Kelly", "source": "שיר אשר בגשם", "sourceEn": "Singin' in the Rain", "type": "סרט", "year": "1952", "genre": "מחזות זמר, קומדיה", "star": "ג'ין קלי", "director": "ג'ין קלי וסטנלי דונן", "plot": "הוליווד עוברת מסרטים אילמים לסרטים מדברים, וכוכבת אחת עם קול נוראי", "cats": ["musical", "comedy"], "gens": ["adults"], "link": "https://open.spotify.com/track/78vuQfqYTHaLGPjeCr4VAw"},
+{"id": "t55", "title": "A Smile - And Perhaps, a Tear", "artist": "Charlie Chaplin", "source": "הילד", "sourceEn": "The Kid", "type": "סרט", "year": "1921", "genre": "קומדיה, דרמה", "star": "צ'רלי צ'פלין", "director": "צ'רלי צ'פלין", "plot": "נווד עם מקל ומגבעת מוצא תינוק נטוש ומגדל אותו", "cats": ["comedy", "drama"], "gens": ["adults"], "link": "https://open.spotify.com/track/2uEQNld02YW1ZrXXrZ0fr6"},
+{"id": "t56", "title": "Guren no Yumiya Tv Size Ver.", "artist": "Linked Horizon", "source": "מתקפת הטיטאנים", "sourceEn": "Attack on Titan", "type": "סדרה", "year": "2013", "genre": "אנימה, אקשן והרפתקאות, סדרות", "star": "ארן ייגר", "director": "טטסורו ארקי", "plot": "האנושות חיה מאחורי חומות ענק כדי להתגונן מענקים שאוכלים בני אדם", "cats": ["anime", "action", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/6rsbsdiGDrYvhbb1K7ziTL"},
+{"id": "t57", "title": "Main Title", "artist": "Ramin Djawadi", "source": "משחקי הכס", "sourceEn": "Game of Thrones", "type": "סדרה", "year": "2011", "genre": "דרמה, מדע בדיוני ופנטזיה, אקשן והרפתקאות, סדרות", "star": "אמיליה קלארק וקיט הרינגטון", "director": "דיוויד בניוף ודי.בי. וייס", "plot": "משפחות אצילים נלחמות על כס הברזל, והחורף מגיע", "cats": ["drama", "scifi", "action", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/2q6fxAvSpqXR4jx9Ne7RGz"},
+{"id": "t58", "title": "Pokémon Theme", "artist": "Pokémon", "source": "פוקימון", "sourceEn": "Pokémon", "type": "סדרה", "year": "1997", "genre": "אנימה, אקשן והרפתקאות, סדרות", "star": "אש ופיקאצ'ו", "director": "טושיהירו אוקטה", "plot": "נער יוצא למסע כדי לתפוס את כולם", "cats": ["anime", "action", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/3mNH9BXFcNElEFbgKqmq1J"},
+{"id": "t59", "title": "Breaking Bad Main Title Theme", "artist": "Dave Porter", "source": "שובר שורות", "sourceEn": "Breaking Bad", "type": "סדרה", "year": "2008", "genre": "דרמה, סדרות", "star": "בריאן קרנסטון", "director": "וינס גיליגן", "plot": "מורה לכימיה חולה מתחיל לבשל סמים כדי להשאיר כסף למשפחה", "cats": ["drama", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/2hsLpiKNkWpd4e9QuVdhar"},
+{"id": "t60", "title": "Mission: Impossible Theme", "artist": "Michael Giacchino", "source": "משימה בלתי אפשרית", "sourceEn": "Mission: Impossible", "type": "סרט", "year": "1996", "genre": "אקשן והרפתקאות", "star": "טום קרוז", "director": "בריאן דה פלמה", "plot": "סוכן חשאי ומשימות שההודעה עליהן משמידה את עצמה", "cats": ["action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/1FL7eUG80aeUeyMO2N4btN"},
+{"id": "t61", "title": "Tokyo Drift (Fast & Furious)", "artist": "Teriyaki Boyz", "source": "מהיר ועצבני: טוקיו דריפט", "sourceEn": "The Fast and the Furious: Tokyo Drift", "type": "סרט", "year": "2006", "genre": "אקשן והרפתקאות", "star": "לוקאס בלאק", "director": "ג'סטין לין", "plot": "נער אמריקאי בטוקיו לומד להחליק עם מכוניות במרוצי רחוב", "cats": ["action"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/0upFohXrGxIIAjyaJmCkMU"},
+{"id": "t62", "title": "Indiana Jones Theme", "artist": "Hollywood Studio Orchestra", "source": "אינדיאנה ג'ונס", "sourceEn": "Indiana Jones", "type": "סרט", "year": "1981", "genre": "אקשן והרפתקאות", "star": "הריסון פורד", "director": "סטיבן ספילברג", "plot": "ארכיאולוג עם כובע ושוט מחפש את ארון הברית לפני הנאצים", "cats": ["action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/5QMytOF6piEYwZDCHbjxTf"},
+{"id": "t63", "title": "Wonder Woman Main Theme", "artist": "Tina Guo", "source": "וונדר וומן", "sourceEn": "Wonder Woman", "type": "סרט", "year": "2017", "genre": "גיבורי על, אקשן והרפתקאות", "star": "גל גדות", "director": "פטי ג'נקינס", "plot": "נסיכה אמזונה עוזבת את האי שלה ויוצאת למלחמת העולם הראשונה", "cats": ["heroes", "action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/6x2B0LnddEcAReI99h70iv"},
+{"id": "t64", "title": "Main Titles (Charlie and the Chocolate Factory)", "artist": "Danny Elfman", "source": "צ'רלי והשוקולדה", "sourceEn": "Charlie and the Chocolate Factory", "type": "סרט", "year": "2005", "genre": "קומדיה, מדע בדיוני ופנטזיה", "star": "ג'וני דפ", "director": "טים ברטון", "plot": "ילד עני זוכה בכרטיס זהב לסיור במפעל ממתקים מוזר", "cats": ["comedy", "scifi"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/36Or2BETVOkRQpw39sZHI4"},
+{"id": "t65", "title": "Main Title / Trinity Infinity", "artist": "Don Davis", "source": "המטריקס", "sourceEn": "The Matrix", "type": "סרט", "year": "1999", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "קיאנו ריבס", "director": "האחיות וואצ'ובסקי", "plot": "האקר מגלה שכל העולם הוא סימולציה, ובוחר בין גלולה כחולה לאדומה", "cats": ["scifi", "action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/26Df4BnnrJkCADpEZnbJWI"},
+{"id": "t66", "title": "The Shire", "artist": "Howard Shore", "source": "שר הטבעות: אחוות הטבעת", "sourceEn": "The Lord of the Rings: The Fellowship of the Ring", "type": "סרט", "year": "2001", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "אלייז'ה ווד", "director": "פיטר ג'קסון", "plot": "הוביט צעיר יוצא למסע להשמיד טבעת רבת עוצמה", "cats": ["scifi", "action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/6zW80jVqLtgSF1yCtGHiiD"},
+{"id": "t67", "title": "Cornfield Chase", "artist": "Hans Zimmer", "source": "בין כוכבים", "sourceEn": "Interstellar", "type": "סרט", "year": "2014", "genre": "מדע בדיוני ופנטזיה, דרמה", "star": "מתיו מקונוהי", "director": "כריסטופר נולאן", "plot": "כדור הארץ גוסס, ואסטרונאוטים טסים דרך חור תולעת לחפש בית חדש", "cats": ["scifi", "drama"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/6pWgRkpqVfxnj3WuIcJ7WP"},
+{"id": "t68", "title": "The Pink Panther Theme", "artist": "Henry Mancini, Plas Johnson", "source": "הפנתר הורוד", "sourceEn": "The Pink Panther", "type": "סרט", "year": "1963", "genre": "קומדיה", "star": "פיטר סלרס", "director": "בלייק אדוארדס", "plot": "מפקח צרפתי מגושם מנסה לתפוס גנב יהלומים. ויש גם פנתר מצויר", "cats": ["comedy"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/0juPSJLFnLFim7BK6VzTes"},
+{"id": "t69", "title": "The Incredits", "artist": "Michael Giacchino", "source": "משפחת סופר-על", "sourceEn": "The Incredibles", "type": "סרט", "year": "2004", "genre": "אנימציה, גיבורי על, אקשן והרפתקאות", "star": "בוב פאר (מר סופר-על)", "director": "בראד בירד", "plot": "משפחה של גיבורי על שנאלצה לחיות חיים רגילים חוזרת לפעולה", "cats": ["animation", "heroes", "action"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/3M7GXKcmP9WzW8zoOeTSTJ"},
+{"id": "t70", "title": "Coconut Mall", "artist": "Arcade Player", "source": "מריו קארט Wii", "sourceEn": "Mario Kart Wii", "type": "משחק", "year": "2008", "genre": "משחקי וידאו", "star": "מריו", "director": "נינטנדו", "plot": "מרוצי קארטינג עם שריונים, בננות ומסלול בתוך קניון", "cats": ["games"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/1SOTqkhpIWoLX1AS9Y2RpU"},
+{"id": "t71", "title": "Mii Channel", "artist": "insaneintherainmusic, Gabe Nekrutman, Chris Allison", "source": "ערוץ המי של Wii", "sourceEn": "Wii Mii Channel", "type": "משחק", "year": "2006", "genre": "משחקי וידאו", "star": "", "director": "נינטנדו", "plot": "המסך שבו יוצרים את הדמות שלכם בקונסולה הלבנה עם השלט שזז", "cats": ["games"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/5sUlOn8lHxadtGiMxME0L7"},
+{"id": "t72", "title": "The Sims 2 Theme", "artist": "Mark Mothersbaugh, EA Games Soundtrack", "source": "הסימס 2", "sourceEn": "The Sims 2", "type": "משחק", "year": "2004", "genre": "משחקי וידאו", "star": "", "director": "מקסיס", "plot": "משחק שבו בונים בית ומנהלים חיים של אנשים קטנים שמדברים בשפה מומצאת", "cats": ["games"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/30xHm3p2stFpmHyq0Rfm9x"},
+{"id": "t73", "title": "A Cat Named Mittens Main Title", "artist": "Tilman Sillescu", "source": "עידן המיתולוגיה", "sourceEn": "Age of Mythology", "type": "משחק", "year": "2002", "genre": "משחקי וידאו", "star": "", "director": "אנסמבל סטודיוס", "plot": "משחק אסטרטגיה עם אלים מיוונים, מצרים ונורדים", "cats": ["games"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/41kY7TuLyY0PGoOrWPMpbq"},
+{"id": "t74", "title": "Main Theme", "artist": "Todd Masten, Semitone Media Group", "source": "עידן האימפריות 2", "sourceEn": "Age of Empires II", "type": "משחק", "year": "1999", "genre": "משחקי וידאו", "star": "", "director": "אנסמבל סטודיוס", "plot": "משחק אסטרטגיה מימי הביניים: בונים כפר, אוספים משאבים וכובשים", "cats": ["games"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/6QSoXurcMWD9sNbGuxMmcd"},
+{"id": "t75", "title": "San Andreas Theme Song", "artist": "Young Maylay", "source": "GTA סן אנדראס", "sourceEn": "Grand Theft Auto: San Andreas", "type": "משחק", "year": "2004", "genre": "משחקי וידאו, אקשן והרפתקאות", "star": "סי.ג'יי", "director": "רוקסטאר", "plot": "בחור חוזר לשכונה שלו בלוס סנטוס אחרי שאמא שלו נרצחת", "cats": ["games", "action"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/5f7F8ovtEmFzOdyN5fTOKl"},
+{"id": "t76", "title": "Tetris Theme", "artist": "Video Game Players", "source": "טטריס", "sourceEn": "Tetris", "type": "משחק", "year": "1984", "genre": "משחקי וידאו", "star": "", "director": "אלכסיי פאג'יטנוב", "plot": "צורות נופלות מלמעלה, ומסדרים אותן בשורות שנעלמות", "cats": ["games"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/1dwTG4PVhiWzeu0fUfMMMb"},
+{"id": "t77", "title": "Pac-Man Theme", "artist": "Dream Chaser", "source": "פקמן", "sourceEn": "Pac-Man", "type": "משחק", "year": "1980", "genre": "משחקי וידאו", "star": "פקמן", "director": "נאמקו", "plot": "דמות צהובה עגולה אוכלת נקודות במבוך ובורחת מרוחות", "cats": ["games"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/4AyMo7Drt6Wuyo29FrFiY6"},
+{"id": "t78", "title": "Minecraft", "artist": "C418", "source": "מיינקראפט", "sourceEn": "Minecraft", "type": "משחק", "year": "2011", "genre": "משחקי וידאו", "star": "סטיב", "director": "מוג'אנג", "plot": "עולם עשוי קוביות שבו בונים, חופרים ושורדים", "cats": ["games"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6xwhCiWXREsAIQVZqHswVw"},
+{"id": "t79", "title": "Island Song (Come Along with Me)", "artist": "Adventure Time, Ashley Eriksson", "source": "שעת הרפתקאות", "sourceEn": "Adventure Time", "type": "סדרה", "year": "2010", "genre": "אנימציה, קומדיה, סדרות", "star": "פין וג'ייק", "director": "פנדלטון וורד", "plot": "נער וכלב שמשנה צורה יוצאים להרפתקאות בארץ הממתקים", "cats": ["animation", "comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/2h7c8sfEWiKhDCWlt2KekF"},
+{"id": "t80", "title": "No Ordinary Girl - Theme", "artist": "H2O: Just Add Water, Indiana Evans", "source": "H2O: פשוט להוסיף מים", "sourceEn": "H2O: Just Add Water", "type": "סדרה", "year": "2006", "genre": "מדע בדיוני ופנטזיה, סדרות", "star": "קלייר הולט, פיבי טונקין וקארי-אן פלמינג", "director": "ג'ונתן מ. שיף", "plot": "שלוש נערות באוסטרליה הופכות לבנות ים בכל פעם שהן נוגעות במים", "cats": ["scifi", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/60DZWqbEH7P5fzC6GqfMab"},
+{"id": "t81", "title": "Kung Fu Fighting", "artist": "CeeLo Green, Jack Black", "source": "קונג פו פנדה", "sourceEn": "Kung Fu Panda", "type": "סרט", "year": "2008", "genre": "אנימציה, קומדיה, אקשן והרפתקאות", "star": "פו (ג'ק בלאק)", "director": "ג'ון סטיבנסון ומרק אוסבורן", "plot": "פנדה שמנה שעובדת במסעדת אטריות נבחרת להיות לוחם הדרקון", "cats": ["animation", "comedy", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7eGAQnxbIHHFtS1p9rmAZ0"},
+{"id": "t82", "title": "Test Drive", "artist": "John Powell", "source": "הדרקון הראשון שלי", "sourceEn": "How to Train Your Dragon", "type": "סרט", "year": "2010", "genre": "אנימציה, אקשן והרפתקאות", "star": "היקאפ ושן", "director": "כריס סנדרס ודין דבלואה", "plot": "נער ויקינגי מתיידד עם דרקון פצוע במקום להרוג אותו", "cats": ["animation", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/2QTDuJIGKUjR7E2Q6KupIh"},
+{"id": "t83", "title": "Monsters, Inc.", "artist": "Randy Newman", "source": "מפלצות בע\"מ", "sourceEn": "Monsters, Inc.", "type": "סרט", "year": "2001", "genre": "אנימציה, קומדיה", "star": "סאלי ומייק", "director": "פיט דוקטר", "plot": "מפלצות שמפחידות ילדים כדי לייצר חשמל, עד שילדה קטנה נכנסת לעולם שלהן", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/5e0O7MjhNHq9G67qDFM8nR"},
+{"id": "t84", "title": "Whistle Stop", "artist": "Roger Miller", "source": "רובין הוד", "sourceEn": "Robin Hood", "type": "סרט", "year": "1973", "genre": "אנימציה, קומדיה", "star": "רובין הוד (שועל)", "director": "וולפגנג רייתרמן", "plot": "שועל שגונב מהעשירים ונותן לעניים, ומלך שהוא אריה מפונק", "cats": ["animation", "comedy"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/6zrgiJFGA620b5GvqCvG1w"},
+{"id": "t85", "title": "Tom And Jerry Main Theme", "artist": "Geek Music", "source": "טום וג'רי", "sourceEn": "Tom and Jerry", "type": "סדרה", "year": "1940", "genre": "אנימציה, קומדיה, סדרות", "star": "טום וג'רי", "director": "ויליאם האנה וג'וזף ברברה", "plot": "חתול ועכבר במרדף נצחי בלי מילים", "cats": ["animation", "comedy", "series"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/5sFKd7dVlGoOuXl2usSZuW"},
+{"id": "t86", "title": "TRINITY: TITOLI", "artist": "Annibale E I Cantori Moderni", "source": "ג'אנגו ללא מעצורים", "sourceEn": "Django Unchained", "type": "סרט", "year": "2012", "genre": "אקשן והרפתקאות, דרמה", "star": "ג'יימי פוקס", "director": "קוונטין טרנטינו", "plot": "עבד משוחרר הופך לצייד ראשים ויוצא להציל את אשתו", "cats": ["action", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/69qdnHdVZfLPYCqay4Vnz7"},
+{"id": "t87", "title": "Guaranteed", "artist": "Eddie Vedder", "source": "אל תוך הטבע", "sourceEn": "Into the Wild", "type": "סרט", "year": "2007", "genre": "דרמה", "star": "אמיל הירש", "director": "שון פן", "plot": "בוגר אוניברסיטה עוזב הכול ויוצא לחיות לבד בטבע של אלסקה", "cats": ["drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/5OWl1kO0gRlPxmp1wFyIWZ"},
+{"id": "t88", "title": "Bundle of Joy", "artist": "Michael Giacchino", "source": "הקול בראש", "sourceEn": "Inside Out", "type": "סרט", "year": "2015", "genre": "אנימציה, קומדיה, דרמה", "star": "שמחה ועצב", "director": "פיט דוקטר", "plot": "הרגשות בתוך הראש של ילדה בת 11 מנהלים אותה כשהיא עוברת עיר", "cats": ["animation", "comedy", "drama"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/3eTgg18rKBD30Hef1gv0wz"},
+{"id": "t89", "title": "Married Life", "artist": "Michael Giacchino", "source": "למעלה", "sourceEn": "Up", "type": "סרט", "year": "2009", "genre": "אנימציה, דרמה", "star": "קארל וראסל", "director": "פיט דוקטר", "plot": "אלמן זקן קושר אלפי בלונים לבית שלו ועף לדרום אמריקה", "cats": ["animation", "drama"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/7iocNjLrxPHLl8njgRlv5U"},
+{"id": "t90", "title": "This Land", "artist": "Hans Zimmer, Lebo M.", "source": "מלך האריות", "sourceEn": "The Lion King", "type": "סרט", "year": "1994", "genre": "אנימציה, מחזות זמר, דרמה", "star": "סימבה", "director": "רוג'ר אלרס ורוב מינקוף", "plot": "גור אריות בורח אחרי מות אביו וחוזר לקחת את מקומו כמלך", "cats": ["animation", "musical", "drama"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/6EKywtYHtZLAvxyEcqrbE7"},
+{"id": "t91", "title": "Once Upon A Time In Africa", "artist": "Hans Zimmer", "source": "מדגסקר 2", "sourceEn": "Madagascar: Escape 2 Africa", "type": "סרט", "year": "2008", "genre": "אנימציה, קומדיה", "star": "אלכס האריה", "director": "אריק דארנל וטום מקגראת'", "plot": "חיות מגן חיות בניו יורק מתרסקות באפריקה ופוגשות את המשפחה של האריה", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/0pmJVAfRvW6bGSa1P1YWWa"},
+{"id": "t92", "title": "I Like To Move It", "artist": "will.i.am", "source": "מדגסקר", "sourceEn": "Madagascar", "type": "סרט", "year": "2005", "genre": "אנימציה, קומדיה", "star": "אלכס האריה ומלך הלמורים", "director": "אריק דארנל וטום מקגראת'", "plot": "ארבע חיות מגן החיות בניו יורק נתקעות על אי, עם מלך למורים שאוהב לרקוד", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/1VQ2FdkDQ6CnoxxIIomVWK"},
+{"id": "t93", "title": "Part of Your World (Reprise)", "artist": "Jodi Benson, Disney", "source": "בת הים הקטנה", "sourceEn": "The Little Mermaid", "type": "סרט", "year": "1989", "genre": "אנימציה, מחזות זמר", "star": "אריאל", "director": "רון קלמנטס וג'ון מאסקר", "plot": "בת ים מוותרת על הקול שלה כדי לקבל רגליים ולפגוש נסיך", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/3dE3LMkRw8FHBC9PPYfOSJ"},
+{"id": "t94", "title": "The Climb", "artist": "Miley Cyrus", "source": "האנה מונטנה: הסרט", "sourceEn": "Hannah Montana: The Movie", "type": "סרט", "year": "2009", "genre": "מחזות זמר", "star": "מיילי סיירוס", "director": "פיטר צ'לסום", "plot": "כוכבת פופ עם זהות כפולה חוזרת לעיירה שלה בטנסי", "cats": ["musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/5x5JM1BSB6vollcIzDocqT"},
+{"id": "t95", "title": "Fairytale", "artist": "Harry Gregson-Williams, John Powell", "source": "שרק", "sourceEn": "Shrek", "type": "סרט", "year": "2001", "genre": "אנימציה, קומדיה", "star": "שרק וחמור", "director": "אנדרו אדמסון וויקי ג'נסון", "plot": "מפלצת ירוקה שרק רוצה שקט בביצה שלה יוצאת להציל נסיכה", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/1e3hPMCGrwPXYZ1DQhsiCE"},
+{"id": "t96", "title": "Sponge Bob Squarepants - Credits Titles", "artist": "The Toonosaurs", "source": "בובספוג מכנסמרובע", "sourceEn": "SpongeBob SquarePants", "type": "סדרה", "year": "1999", "genre": "אנימציה, קומדיה, סדרות", "star": "בובספוג ופטריק", "director": "סטיבן הילנבורג", "plot": "ספוג שעובד כטבח במסעדת המבורגרים מתחת למים", "cats": ["animation", "comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6VBUzMSBIHlo8xZp4299Cy"},
+{"id": "t97", "title": "Die Simpsons - Thema Instrumental", "artist": "The Toonosaurs", "source": "משפחת סימפסון", "sourceEn": "The Simpsons", "type": "סדרה", "year": "1989", "genre": "אנימציה, קומדיה, סדרות", "star": "הומר ובארט", "director": "מאט גריינינג", "plot": "משפחה צהובה מספרינגפילד, אבא שעובד בתחנת כוח גרעינית", "cats": ["animation", "comedy", "series"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/5IWEnYCrj7NPh0py0PCwEt"},
+{"id": "t98", "title": "Family Guy - Thema Instrumental", "artist": "The Toonosaurs", "source": "איש משפחה", "sourceEn": "Family Guy", "type": "סדרה", "year": "1999", "genre": "אנימציה, קומדיה, סדרות", "star": "פיטר גריפין וסטואי", "director": "סת' מקפרלן", "plot": "אבא טיפש, תינוק גאון שרוצה לשלוט בעולם וכלב שמדבר", "cats": ["animation", "comedy", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/3jqOtO3sqPDV8Y2bYId6gz"},
+{"id": "t99", "title": "Bluey Theme Tune (Instrument Parade)", "artist": "Bluey", "source": "בלואי", "sourceEn": "Bluey", "type": "סדרה", "year": "2018", "genre": "אנימציה, קומדיה, סדרות", "star": "בלואי", "director": "ג'ו ברום", "plot": "גורה כלבים כחולה מאוסטרליה ממציאה משחקים עם המשפחה שלה", "cats": ["animation", "comedy", "series"], "gens": ["kids", "young"], "link": "https://open.spotify.com/track/3ABoIhUlvJZp2ZDlfeThP7"},
+{"id": "t100", "title": "Call Me, Beep Me! (The Kim Possible Song)", "artist": "Christina Milian", "source": "קים פוסיבל", "sourceEn": "Kim Possible", "type": "סדרה", "year": "2002", "genre": "אנימציה, אקשן והרפתקאות, קומדיה, סדרות", "star": "קים ורון", "director": "בוב שוולי ומארק מקקורקל", "plot": "תלמידת תיכון רגילה שבזמנה הפנוי מצילה את העולם", "cats": ["animation", "action", "comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/4gLJSncpK6VnvWLFNy7ejf"},
+{"id": "t101", "title": "Prologue: Beauty and the Beast", "artist": "Alan Menken", "source": "היפה והחיה", "sourceEn": "Beauty and the Beast", "type": "סרט", "year": "1991", "genre": "אנימציה, מחזות זמר", "star": "בל והחיה", "director": "גארי טראוסדייל וקירק וייז", "plot": "בחורה שאוהבת ספרים נלכדת בטירה של נסיך שהפך למפלצת", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/6l4UaZvi4OZtMlotTF5pAH"},
+{"id": "t102", "title": "Arabian Nights", "artist": "Bruce Adler, Disney", "source": "אלדין", "sourceEn": "Aladdin", "type": "סרט", "year": "1992", "genre": "אנימציה, מחזות זמר, קומדיה", "star": "אלדין והג'יני", "director": "רון קלמנטס וג'ון מאסקר", "plot": "נער רחוב מוצא מנורת קסמים עם ג'יני ומשאלות", "cats": ["animation", "musical", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/0CKmN3Wwk8W4zjU0pqq2cv"},
+{"id": "t103", "title": "Hawaiian Roller Coaster Ride", "artist": "Mark Keali'i Ho'omalu, Kamehameha Schools Children's Chorus", "source": "לילו וסטיץ'", "sourceEn": "Lilo & Stitch", "type": "סרט", "year": "2002", "genre": "אנימציה, קומדיה, מדע בדיוני ופנטזיה", "star": "לילו וסטיץ'", "director": "כריס סנדרס ודין דבלואה", "plot": "ילדה בהוואי מאמצת \"כלב\" שהוא בעצם ניסוי חייזרי הרסני", "cats": ["animation", "comedy", "scifi"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7GmiJVBAzWNikX5VkNQg85"},
+{"id": "t104", "title": "Supercalifragilisticexpialidocious", "artist": "Julie Andrews, Dick Van Dyke, The Pearlie Chorus", "source": "מרי פופינס", "sourceEn": "Mary Poppins", "type": "סרט", "year": "1964", "genre": "מחזות זמר", "star": "ג'ולי אנדרוז", "director": "רוברט סטיבנסון", "plot": "אומנת קסומה עם מטרייה מעופפת מגיעה לבית בלונדון", "cats": ["musical"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/7fImDWw5bcUhRbZ0w1ny4J"},
+{"id": "t105", "title": "Winnie the Pooh", "artist": "Disney Studio Chorus", "source": "פו הדב", "sourceEn": "Winnie the Pooh", "type": "סרט", "year": "1977", "genre": "אנימציה", "star": "פו", "director": "וולפגנג רייתרמן וג'ון לונסברי", "plot": "דוב קטן ושמנמן שאוהב דבש וחי ביער עם חברים", "cats": ["animation"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/7dAhz8AzHFI4qPiv2zF7Xi"},
+{"id": "t106", "title": "Main Title (The Second Star to the Right) / All This Has Happened Before", "artist": "The Jud Conlon Chorus", "source": "פיטר פן", "sourceEn": "Peter Pan", "type": "סרט", "year": "1953", "genre": "אנימציה", "star": "פיטר פן וטינקרבל", "director": "קלייד ג'רונימי, וילפרד ג'קסון והמילטון לוסקי", "plot": "נער שלא רוצה לגדול לוקח שלושה ילדים לארץ לעולם לא", "cats": ["animation"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/01sOUDhgCz6cNoghrnO8bG"},
+{"id": "t107", "title": "Bella Notte", "artist": "George Givot, Bill Thompson, Disney Studio Chorus", "source": "היפהפייה והיחפן", "sourceEn": "Lady and the Tramp", "type": "סרט", "year": "1955", "genre": "אנימציה", "star": "ליידי ויחפן", "director": "קלייד ג'רונימי, וילפרד ג'קסון והמילטון לוסקי", "plot": "כלבה מבית עשיר מתאהבת בכלב רחוב, ויש סצנה מפורסמת עם ספגטי", "cats": ["animation"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/6suDwyuHm9aTkEGEd5FSNf"},
+{"id": "t108", "title": "Everything Is Not As It Seems", "artist": "Selena Gomez", "source": "הקוסמים מווברלי פלייס", "sourceEn": "Wizards of Waverly Place", "type": "סדרה", "year": "2007", "genre": "קומדיה, מדע בדיוני ופנטזיה, סדרות", "star": "סלינה גומז", "director": "טוד ג'יי גרינוולד", "plot": "שלושה אחים קוסמים בניו יורק, ורק אחד מהם יישאר קוסם", "cats": ["comedy", "scifi", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/5U4wYRHrCRxRP6iQfM824C"},
+{"id": "t109", "title": "Cruella De Vil", "artist": "Bill Lee", "source": "101 כלבים דלמטיים", "sourceEn": "101 Dalmatians", "type": "סרט", "year": "1961", "genre": "אנימציה", "star": "קרואלה דה ויל", "director": "קלייד ג'רונימי, המילטון לוסקי וולפגנג רייתרמן", "plot": "נבלית חולת פרוות גונבת גורים מנומרים", "cats": ["animation"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/2tkIIkF3CPqsmYhsncNEGN"},
+{"id": "t110", "title": "On My Way", "artist": "Phil Collins", "source": "אחי הדוב", "sourceEn": "Brother Bear", "type": "סרט", "year": "2003", "genre": "אנימציה, דרמה", "star": "קנאי", "director": "אהרון בלייז ורוברט ווקר", "plot": "צעיר אינואיטי שהרג דוב הופך בעצמו לדוב", "cats": ["animation", "drama"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/3xoeKjCqijkindc2u0lZm4"},
+{"id": "t111", "title": "Big Bang Theory Theme", "artist": "Barenaked Ladies", "source": "המפץ הגדול", "sourceEn": "The Big Bang Theory", "type": "סדרה", "year": "2007", "genre": "קומדיה, סדרות", "star": "ג'ים פרסונס (שלדון)", "director": "צ'אק לורי וביל פראדי", "plot": "ארבעה מדענים חנונים ושכנה שמגיעה לגור מולם", "cats": ["comedy", "series"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/5FCPN8g30PRH7lLgxDh9LQ"},
+{"id": "t112", "title": "The Hanging Tree", "artist": "James Newton Howard, Jennifer Lawrence", "source": "משחקי הרעב: עורבני חקיין חלק 1", "sourceEn": "The Hunger Games: Mockingjay Part 1", "type": "סרט", "year": "2014", "genre": "אקשן והרפתקאות, מדע בדיוני ופנטזיה, דרמה", "star": "ג'ניפר לורנס", "director": "פרנסיס לורנס", "plot": "נערה שהפכה לסמל של מרד נגד הקפיטול שרה שיר על עץ תלייה", "cats": ["action", "scifi", "drama"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/2xZcIWtthkTPsywtS6emSN"},
+{"id": "t113", "title": "The Bare Necessities", "artist": "Phil Harris, Bruce Reitherman", "source": "ספר הג'ונגל", "sourceEn": "The Jungle Book", "type": "סרט", "year": "1967", "genre": "אנימציה, מחזות זמר", "star": "מוגלי ובאלו", "director": "וולפגנג רייתרמן", "plot": "ילד שגדל אצל זאבים בג'ונגל, ודוב שמלמד אותו להירגע", "cats": ["animation", "musical"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/7h5crXBSY5SSpXRIlklv74"},
+{"id": "t114", "title": "Ev'rybody Wants to Be a Cat", "artist": "Scatman Crothers, Phil Harris, Thurl Ravenscroft, Liz English", "source": "החתולים האריסטוקרטים", "sourceEn": "The Aristocats", "type": "סרט", "year": "1970", "genre": "אנימציה, מחזות זמר", "star": "דוכסית ותומס אומלי", "director": "וולפגנג רייתרמן", "plot": "חתולה עשירה וגוריה ננטשים מחוץ לפריז, וחתול רחוב עוזר להם", "cats": ["animation", "musical"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/2dAOKHKapOngJv8sMI8GGZ"},
+{"id": "t115", "title": "אל תאכלו את החיות", "artist": "HaPijamot", "source": "הפיג'מות", "sourceEn": "HaPijamot", "type": "סדרה", "year": "2003", "genre": "קומדיה, מחזות זמר, סדרות", "star": "להקת הפיג'מות", "director": "", "plot": "ארבעה חברים בלהקה מנסים לפרוץ, וגרים בדירה אחת", "cats": ["comedy", "musical", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/2QbPo5vfGbfGx0AsKVl2Jp", "region": "IL"},
+{"id": "t116", "title": "מול כל העולם", "artist": "יובל סיון, אביב דדון", "source": "השמינייה", "sourceEn": "HaShminiya", "type": "סדרה", "year": "2005", "genre": "מדע בדיוני ופנטזיה, דרמה, סדרות", "star": "ידידיה ויטל ולירון לב", "director": "גיורא חמיצר", "plot": "שמונה ילדים מחוננים, ניסוי מדעי סודי וכוחות על", "cats": ["scifi", "drama", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/3lFlfZEQFtrbVotlmXYLxj", "region": "IL"},
+{"id": "t117", "title": "האי", "artist": "JH", "source": "האי", "sourceEn": "HaI", "type": "סדרה", "year": "2007", "genre": "מדע בדיוני ופנטזיה, דרמה, סדרות", "star": "עוז זהבי ודניאל מורשת", "director": "גיורא חמיצר", "plot": "שישה ילדים שורדים מתקפת אסטרואיד ומגלים שהגורל שלהם להציל את העולם", "cats": ["scifi", "drama", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/0lTGLXOxpOL1LKL3zlrHtl", "region": "IL"},
+{"id": "t118", "title": "I Mumindalen", "artist": "Tove Jansson, Mumintrollen, Mumin", "source": "המומינים", "sourceEn": "Moomin", "type": "סדרה", "year": "1990", "genre": "אנימציה, סדרות", "star": "מומין", "director": "טובה יאנסון (ספרים)", "plot": "משפחה של יצורים לבנים ועגלגלים שחיים בעמק קסום", "cats": ["animation", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/563dMvpmbyo9UycIkMY6SZ"},
+{"id": "t119", "title": "Under the sign of Winx", "artist": "Yasemin Sannino", "source": "מועדון ווינקס", "sourceEn": "Winx Club", "type": "סדרה", "year": "2004", "genre": "אנימציה, מדע בדיוני ופנטזיה, סדרות", "star": "בלום", "director": "איג'יניו סטראפי", "plot": "נערה רגילה מגלה שהיא פיה, ועוברת ללמוד בבית ספר לפיות", "cats": ["animation", "scifi", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/6yvqJsMuZFvQJciRm2wPq0"},
+{"id": "t120", "title": "Golden", "artist": "HUNTR/X, EJAE, AUDREY NUNA, REI AMI, KPop Demon Hunters Cast", "source": "KPop Demon Hunters", "sourceEn": "", "type": "סרט", "year": "2025", "genre": "אנימציה, מחזות זמר, אקשן והרפתקאות", "star": "רומי, מירה וזואי", "director": "מגי קאנג וכריס אפלהנס", "plot": "להקת בנות קיי-פופ מפורסמת שבסתר צדה שדים", "cats": ["animation", "musical", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/1CPZ5BxNNd0n0nF4Orb9JS"},
+{"id": "t121", "title": "Happy", "artist": "Pharrell Williams", "source": "גנוב על הירח 2", "sourceEn": "Despicable Me 2", "type": "סרט", "year": "2013", "genre": "אנימציה, קומדיה", "star": "גרו והמיניונים", "director": "פייר קופן וכריס רנו", "plot": "נבל לשעבר מגויס לסוכנות סודית כדי לעצור נבל חדש", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/60nZcImufyMA1MKQY3dcCH"},
+{"id": "t122", "title": "Try Everything", "artist": "Shakira, Disney", "source": "זוטרופוליס", "sourceEn": "Zootopia", "type": "סרט", "year": "2016", "genre": "אנימציה, קומדיה", "star": "ג'ודי הופס וניק", "director": "ביירון הווארד וריץ' מור", "plot": "ארנבת שהופכת לשוטרת בעיר של חיות חוקרת תעלומה עם שועל נוכל", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/0VCJ5YjphljOf1YRcPp08v"},
+{"id": "t123", "title": "Comptine d'un autre été, l'après-midi", "artist": "Yann Tiersen", "source": "אמלי", "sourceEn": "Amélie", "type": "סרט", "year": "2001", "genre": "קומדיה, דרמה", "star": "אודרי טוטו", "director": "ז'אן-פייר ז'ונה", "plot": "מלצרית ביישנית בפריז משנה בסתר את חייהם של האנשים סביבה", "cats": ["comedy", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/1Re30B3AC2Ra8n4f2xsDW3"},
+{"id": "t124", "title": "La Vita È Bella", "artist": "Nicola Piovani", "source": "החיים יפים", "sourceEn": "Life Is Beautiful", "type": "סרט", "year": "1997", "genre": "דרמה, קומדיה", "star": "רוברטו בניני", "director": "רוברטו בניני", "plot": "אב איטלקי מסתיר מבנו את זוועות המחנה שבו הם כלואים בעזרת משחק", "cats": ["drama", "comedy"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/1dHiCXi0dlPGKJMZV0Zqgp"},
+{"id": "t125", "title": "Gonna Fly Now", "artist": "Bill Conti", "source": "רוקי", "sourceEn": "Rocky", "type": "סרט", "year": "1976", "genre": "דרמה", "star": "סילבסטר סטאלון", "director": "ג'ון ג'י. אבילדסן", "plot": "מתאגרף אלמוני מפילדלפיה מקבל הזדמנות להילחם באלוף העולם", "cats": ["drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/7iXYRR70wewzVYzWScm99j"},
+{"id": "t126", "title": "Can You Hear The Music", "artist": "Ludwig Göransson", "source": "אופנהיימר", "sourceEn": "Oppenheimer", "type": "סרט", "year": "2023", "genre": "דרמה", "star": "קיליאן מרפי", "director": "כריסטופר נולאן", "plot": "הפיזיקאי שהוביל את פיתוח פצצת האטום", "cats": ["drama"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/4VnDmjYCZkyeqeb0NIKqdA"},
+{"id": "t127", "title": "Resurrection", "artist": "Hans Zimmer", "source": "חולית: חלק שני", "sourceEn": "Dune: Part Two", "type": "סרט", "year": "2024", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "טימותי שאלאמה", "director": "דני וילנב", "plot": "נסיך צעיר מצטרף לשבט מדבר בכוכב חולי ויוצא למלחמה", "cats": ["scifi", "action"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/6cryu85hnENcwiSe5ZlWrl"},
+{"id": "t128", "title": "הלב", "artist": "Ilanit", "source": "הלב (מרקו)", "sourceEn": "Marco: 3000 Leagues in Search of Mother", "type": "סדרה", "year": "1976", "genre": "אנימה, דרמה, סדרות", "star": "מרקו", "director": "איסאו טקהאטה", "plot": "ילד מגנואה מפליג לבד לארגנטינה כדי למצוא את אמא שלו", "cats": ["anime", "drama", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/71UuPua8YYCgUznVFs6thD"},
+{"id": "t129", "title": "La La Song", "artist": "Geek Music", "source": "הדרדסים", "sourceEn": "The Smurfs", "type": "סדרה", "year": "1981", "genre": "אנימציה, סדרות", "star": "דרדסבא ודרדסית", "director": "פייו (קומיקס)", "plot": "יצורים כחולים קטנים שגרים בפטריות ובורחים מגרגמל", "cats": ["animation", "series"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/2fz5N7IO7P3iCLD7oJ5ys3"},
+{"id": "t130", "title": "נילס הולגרסון", "artist": "Shir Deutch", "source": "נילס הולגרסון", "sourceEn": "Nils Holgersson", "type": "סדרה", "year": "1980", "genre": "אנימה, סדרות", "star": "נילס", "director": "", "plot": "ילד שובב שהוקטן לגמדון עף על גבו של אווז מעל שוודיה", "cats": ["anime", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/1NbVo3x9GCo5KeMPxqa5Pg"},
+{"id": "t131", "title": "פרפר נחמד", "artist": "Hop! Channel, Sharonit Children Choir", "source": "פרפר נחמד", "sourceEn": "Parpar Nechmad", "type": "סדרה", "year": "1982", "genre": "קומדיה, סדרות", "star": "שבי השבלול", "director": "שושנה צחור (מפיקה)", "plot": "תוכנית לגיל הרך עם בובות ואנשים, מהטלוויזיה החינוכית", "cats": ["comedy", "series"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/5uhiEUIzDzXkjdgH4RZ3rL", "region": "IL"},
+{"id": "t132", "title": "הבית של פיסטוק", "artist": "Ilanit", "source": "הבית של פיסטוק", "sourceEn": "HaBayit Shel Fistuk", "type": "סדרה", "year": "1981", "genre": "קומדיה, סדרות", "star": "ספי ריבלין וציפי מור", "director": "שושנה צחור (מפיקה)", "plot": "בחור מגושם ומוזר שגר בבית קטן על גבעה, והחבר שלו רגע", "cats": ["comedy", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/01lrueDzdXyFlggMxz7i8s", "region": "IL"},
+{"id": "t133", "title": "ראש גדול", "artist": "Shira Gavrielov, Amir Paz", "source": "ראש גדול", "sourceEn": "Rosh Gadol", "type": "סדרה", "year": "", "genre": "קומדיה, דרמה, סדרות", "star": "", "director": "", "plot": "ילדים בני 13 ממציאים פרויקטים לתחרות יזמים צעירים בבית הספר", "cats": ["comedy", "drama", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/7ksEw9vTURof5TkJWEXm4r", "region": "IL", "check": true},
+{"id": "t134", "title": "Lawrence of Arabia - Main Theme", "artist": "London Philharmonic Orchestra", "source": "לורנס איש ערב", "sourceEn": "Lawrence of Arabia", "type": "סרט", "year": "1962", "genre": "דרמה, אקשן והרפתקאות", "star": "פיטר או'טול", "director": "דייוויד לין", "plot": "קצין בריטי מאחד את שבטי המדבר במלחמת העולם הראשונה", "cats": ["drama", "action"], "gens": ["adults"], "link": "https://open.spotify.com/track/7pdgi4P0dH7wNSNmAamanA"},
+{"id": "t135", "title": "The Godfather Theme", "artist": "Voidoid", "source": "הסנדק", "sourceEn": "The Godfather", "type": "סרט", "year": "1972", "genre": "דרמה", "star": "מרלון ברנדו ואל פצ'ינו", "director": "פרנסיס פורד קופולה", "plot": "משפחת מאפיה איטלקית בניו יורק, והבן שלא רצה להיות חלק ממנה", "cats": ["drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/4CeVXUIgqGpmPQRqbmJwP2"},
+{"id": "t136", "title": "2001 a Space Odyssey", "artist": "A Space Odyssey", "source": "2001: אודיסיאה בחלל", "sourceEn": "2001: A Space Odyssey", "type": "סרט", "year": "1968", "genre": "מדע בדיוני ופנטזיה", "star": "קיר דולאה", "director": "סטנלי קובריק", "plot": "מסע לצדק עם מחשב בשם האל שמחליט לא לשתף פעולה", "cats": ["scifi"], "gens": ["adults"], "link": "https://open.spotify.com/track/5llCIz1U9DoI03Hit31wna"},
+{"id": "t137", "title": "Over The Rainbow", "artist": "Judy Garland", "source": "הקוסם מארץ עוץ", "sourceEn": "The Wizard of Oz", "type": "סרט", "year": "1939", "genre": "מחזות זמר, מדע בדיוני ופנטזיה", "star": "ג'ודי גרלנד", "director": "ויקטור פלמינג", "plot": "ילדה מקנזס נישאת בסופה לארץ קסומה והולכת בדרך לבנים צהובות", "cats": ["musical", "scifi"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/568SEFtDjKr7N2PytpA6D5"},
+{"id": "t138", "title": "Whiplash", "artist": "Hank Levy", "source": "ויפלאש", "sourceEn": "Whiplash", "type": "סרט", "year": "2014", "genre": "דרמה, מחזות זמר", "star": "מיילס טלר וג'יי.קיי. סימונס", "director": "דמיאן שאזל", "plot": "מתופף צעיר ומורה אכזרי שדוחף אותו עד הקצה", "cats": ["drama", "musical"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/0v0oL77zDnGTdRwB2q6OIm"},
+{"id": "t139", "title": "Popeye Theme", "artist": "Popeye", "source": "פופאי", "sourceEn": "Popeye the Sailor", "type": "סדרה", "year": "1933", "genre": "אנימציה, קומדיה, סדרות", "star": "פופאי", "director": "מקס פליישר", "plot": "מלח עם מקטרת שמקבל כוח על מתרד בקופסה", "cats": ["animation", "comedy", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/2bW4rJn0ScVuN0frfd8AqE"},
+{"id": "t140", "title": "Looney Tunes - Opening Theme", "artist": "Geek Music", "source": "לוני טונס", "sourceEn": "Looney Tunes", "type": "סדרה", "year": "1930", "genre": "אנימציה, קומדיה, סדרות", "star": "באגס באני", "director": "וורנר ברדרס", "plot": "ארנב שואל \"מה העניינים, דוקטור?\" וחבורה של דמויות משוגעות", "cats": ["animation", "comedy", "series"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/6N300KCGLQmfFxvt0ro5ZA"},
+{"id": "t141", "title": "Wallace & Gromit", "artist": "Julian Nott, Rupert Gregson-Williams, James Michael Dooley, Lorne Balfe, Alastair King", "source": "וואלאס וגרומיט", "sourceEn": "Wallace & Gromit", "type": "סרט", "year": "2005", "genre": "אנימציה, קומדיה", "star": "וואלאס וגרומיט", "director": "ניק פארק", "plot": "ממציא אנגלי שאוהב גבינה והכלב השתקן והחכם שלו, מפלסטלינה", "cats": ["animation", "comedy"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/6DWohjBrR8myDqpYtWXfXX"},
+{"id": "t142", "title": "Macgyver Theme", "artist": "Hollywood TV Players", "source": "מקגייוור", "sourceEn": "MacGyver", "type": "סדרה", "year": "1985", "genre": "אקשן והרפתקאות, סדרות", "star": "ריצ'רד דין אנדרסון", "director": "לי דייוויד זלוטוף", "plot": "סוכן שפותר כל בעיה עם אולר שוויצרי ומסטיק", "cats": ["action", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/4sQsTsLN16PSdgcG211xk3"},
+{"id": "t143", "title": "Zero To Hero", "artist": "Chorus - Hercules, Lillias White, Cheryl Freeman, LaChanze, Roz Ryan, Vaneese Thomas, Tawatha Agee, Disney", "source": "הרקולס", "sourceEn": "Hercules", "type": "סרט", "year": "1997", "genre": "אנימציה, מחזות זמר", "star": "הרקולס", "director": "רון קלמנטס וג'ון מאסקר", "plot": "בן של זאוס שגדל בין בני אדם מנסה להוכיח שהוא גיבור אמיתי", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/4zDfgax6Ihb0UWdour1ZEs"},
+{"id": "t144", "title": "Prologue (Little Shop Of Horrors)", "artist": "Bill Mitchell, Michelle Weeks, Tichina Arnold, Tisha Campbell", "source": "חנות קטנה ומטריפה", "sourceEn": "Little Shop of Horrors", "type": "סרט", "year": "1986", "genre": "מחזות זמר, קומדיה", "star": "ריק מורניס", "director": "פרנק אוז", "plot": "מוכר בחנות פרחים מגדל צמח שמדבר ודורש דם", "cats": ["musical", "comedy"], "gens": ["adults"], "link": "https://open.spotify.com/track/47emvoa8N7zhTK0dQNK95g"},
+{"id": "t145", "title": "Main Theme", "artist": "Hans Zimmer, Lindsey Stirling, Gavin Greenaway, Czech Philharmonic", "source": "האביר האפל עולה", "sourceEn": "The Dark Knight Rises", "type": "סרט", "year": "2012", "genre": "גיבורי על, אקשן והרפתקאות", "star": "כריסטיאן בייל", "director": "כריסטופר נולאן", "plot": "גיבור עם גלימה שחורה חוזר אחרי שנים כדי להציל את גותהאם מביין", "cats": ["heroes", "action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/2uZg4Dg2zshOJTyKa22ixE"},
+{"id": "t146", "title": "Main Title \"Somewhere in My Memory\"", "artist": "John Williams", "source": "שכחו אותי בבית", "sourceEn": "Home Alone", "type": "סרט", "year": "1990", "genre": "קומדיה", "star": "מקולי קאלקין", "director": "כריס קולומבוס", "plot": "ילד שנשכח בבית בחג המולד מגן עליו מפני שני פורצים", "cats": ["comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/1FlxqJmoZWS2q1uRlyZVur"},
+{"id": "t147", "title": "Main Title", "artist": "Howard Shore, Münchner Symphoniker", "source": "שתיקת הכבשים", "sourceEn": "The Silence of the Lambs", "type": "סרט", "year": "1991", "genre": "דרמה", "star": "ג'ודי פוסטר ואנתוני הופקינס", "director": "ג'ונתן דמי", "plot": "חוקרת אף.בי.איי מבקשת עזרה מרוצח סדרתי גאון", "cats": ["drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/5fGk9UjkHggNZDwT0Yowl6"},
+{"id": "t148", "title": "Rick and Morty Theme", "artist": "Rick and Morty, Ryan Elder", "source": "ריק ומורטי", "sourceEn": "Rick and Morty", "type": "סדרה", "year": "2013", "genre": "אנימציה, קומדיה, מדע בדיוני ופנטזיה, סדרות", "star": "ריק ומורטי", "director": "ג'סטין רוילנד ודן הרמון", "plot": "מדען שיכור וגאון גורר את הנכד שלו להרפתקאות ביקומים מקבילים", "cats": ["animation", "comedy", "scifi", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/1Y6Pxm8LFw1zJBc3ZW3Stt"},
+{"id": "t149", "title": "Seinfeld Theme", "artist": "Jonathan Wolff", "source": "סיינפלד", "sourceEn": "Seinfeld", "type": "סדרה", "year": "1989", "genre": "קומדיה, סדרות", "star": "ג'רי סיינפלד", "director": "לארי דייוויד וג'רי סיינפלד", "plot": "סדרה \"על כלום\": קומיקאי וחבריו בניו יורק", "cats": ["comedy", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/1oo7pneuUHUEKdbH0TgiGc"},
+{"id": "t150", "title": "The Legend of Korra End Credits", "artist": "Narratio", "source": "האגדה של קורה", "sourceEn": "The Legend of Korra", "type": "סדרה", "year": "2012", "genre": "אנימציה, אקשן והרפתקאות, מדע בדיוני ופנטזיה, סדרות", "star": "קורה", "director": "מייקל דאנטה דימרטינו ובראיין קונייצקו", "plot": "הכשפית הבאה אחרי אנג, בעיר מודרנית", "cats": ["animation", "action", "scifi", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/01W6UpOSnmuz8dDWAK18MB"},
+{"id": "t151", "title": "3200 Years Ago", "artist": "James Horner, Tanja Tzarovska", "source": "טרויה", "sourceEn": "Troy", "type": "סרט", "year": "2004", "genre": "אקשן והרפתקאות, דרמה", "star": "בראד פיט", "director": "וולפגנג פטרסן", "plot": "מלחמה גדולה בגלל הלנה, וסוס עץ אחד", "cats": ["action", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/55dHc3WBRO2M0maFXS1Ep7"},
+{"id": "t152", "title": "Cha-La Head-Cha-La", "artist": "Miura Jam", "source": "דרגון בול Z", "sourceEn": "Dragon Ball Z", "type": "סדרה", "year": "1989", "genre": "אנימה, אקשן והרפתקאות, סדרות", "star": "גוקו", "director": "אקירה טוריאמה (מנגה)", "plot": "לוחם חזק במיוחד עם שיער שמשנה צבע מגן על כדור הארץ", "cats": ["anime", "action", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/39VLXqh6REVn4uXYrbdMNU"},
+{"id": "t153", "title": "Leave It All To Me", "artist": "Miranda Cosgrove, Drake Bell", "source": "איי-קארלי", "sourceEn": "iCarly", "type": "סדרה", "year": "2007", "genre": "קומדיה, סדרות", "star": "מירנדה קוסגרוב", "director": "דן שניידר", "plot": "נערה מגישה תוכנית רשת עם החברים שלה", "cats": ["comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7CMIy0uwXyeBv2MvaEUJM1"},
+{"id": "t154", "title": "Onepiece - Overtaken - Main Theme", "artist": "Geek Music", "source": "וואן פיס", "sourceEn": "One Piece", "type": "סדרה", "year": "1999", "genre": "אנימה, אקשן והרפתקאות, סדרות", "star": "מונקי די. לופי", "director": "איצ'ירו אודה (מנגה)", "plot": "נער עם גוף מגומי יוצא לים כדי להיות מלך הפיראטים", "cats": ["anime", "action", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/4JQF6pgdUMZbfnv2PNhXn2"},
+{"id": "t155", "title": "At Least It Was Here (\"Community\" Main Title Version)", "artist": "The 88", "source": "קומיוניטי", "sourceEn": "Community", "type": "סדרה", "year": "2009", "genre": "קומדיה, סדרות", "star": "ג'ואל מקהייל", "director": "דן הרמון", "plot": "קבוצת לימוד משונה במכללה קהילתית", "cats": ["comedy", "series"], "gens": ["young"], "link": "https://open.spotify.com/track/6z6eclt9o5pGZ41tGHfulf"},
+{"id": "t156", "title": "Gravity Falls Main Title Theme", "artist": "Brad Breeck", "source": "גרוויטי פולס", "sourceEn": "Gravity Falls", "type": "סדרה", "year": "2012", "genre": "אנימציה, קומדיה, סדרות", "star": "דיפר ומייבל", "director": "אלכס הירש", "plot": "תאומים מבלים קיץ אצל הדוד שלהם בעיירה מלאה במסתורין", "cats": ["animation", "comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7yf8RcnW6dcoAFf5qyHXre"},
+{"id": "t157", "title": "Scrubs (Theme Song)", "artist": "Tune In TV", "source": "סקרבס", "sourceEn": "Scrubs", "type": "סדרה", "year": "2001", "genre": "קומדיה, דרמה, סדרות", "star": "זאק בראף", "director": "ביל לורנס", "plot": "רופא צעיר ומלא דמיונות בבית חולים", "cats": ["comedy", "drama", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/6YtRZdpnTUXx3HbG0CRW6d"},
+{"id": "t158", "title": "Greys Anatomy - Main Theme", "artist": "Geek Music", "source": "האנטומיה של גריי", "sourceEn": "Grey's Anatomy", "type": "סדרה", "year": "2005", "genre": "דרמה, סדרות", "star": "אלן פומפאו", "director": "שונדה ריימס", "plot": "מתמחים בבית חולים בסיאטל, ניתוחים ורומנים", "cats": ["drama", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/4uTgP1EWH2199qc8R9PwKG"},
+{"id": "t159", "title": "One Summer Day", "artist": "Joe Hisaishi", "source": "המסע המופלא", "sourceEn": "Spirited Away", "type": "סרט", "year": "2001", "genre": "אנימה, מדע בדיוני ופנטזיה", "star": "צ'יהירו", "director": "הייאו מיאזאקי", "plot": "ילדה נתקעת בעולם של רוחות אחרי שהוריה הופכים לחזירים", "cats": ["anime", "scifi"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/3gFQOMoUwlR6aUZj81gCzu"},
+{"id": "t160", "title": "Jake's first flight", "artist": "James Horner", "source": "אווטאר", "sourceEn": "Avatar", "type": "סרט", "year": "2009", "genre": "מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "סם וורתינגטון", "director": "ג'יימס קמרון", "plot": "חייל נכה מקבל גוף כחול וגבוה בירח ירוק בשם פנדורה", "cats": ["scifi", "action"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/7nduF0mP1S9t8cHJ2f5XOC"},
+{"id": "t161", "title": "Tomorrow", "artist": "Aileen Quinn, ORPHANS", "source": "אנני", "sourceEn": "Annie", "type": "סרט", "year": "1982", "genre": "מחזות זמר", "star": "איילין קווין", "director": "ג'ון יוסטון", "plot": "יתומה ג'ינג'ית נלקחת לגור אצל מיליונר", "cats": ["musical"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/6vBMTR37tnbCE0lApwor1d"},
+{"id": "t162", "title": "Theme From Schindler's List", "artist": "John Williams, Itzhak Perlman, Boston Symphony Orchestra", "source": "רשימת שינדלר", "sourceEn": "Schindler's List", "type": "סרט", "year": "1993", "genre": "דרמה", "star": "ליאם ניסן", "director": "סטיבן ספילברג", "plot": "תעשיין גרמני מציל יותר מאלף יהודים בשואה", "cats": ["drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/42gZM6AQ9BDMaTyTmMDVlN"},
+{"id": "t163", "title": "Stranger Things", "artist": "The Theme System", "source": "דברים מוזרים", "sourceEn": "Stranger Things", "type": "סדרה", "year": "2016", "genre": "מדע בדיוני ופנטזיה, דרמה, סדרות", "star": "מילי בובי בראון", "director": "האחים דאפר", "plot": "ילד נעלם בעיירה באינדיאנה בשנות ה-80, וילדה עם כוחות מופיעה", "cats": ["scifi", "drama", "series"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/7z9AOGR6nZlvybNKDj6sDv"},
+{"id": "t164", "title": "Sherlock Main Theme", "artist": "Geek Music", "source": "שרלוק", "sourceEn": "Sherlock", "type": "סדרה", "year": "2010", "genre": "דרמה, אקשן והרפתקאות, סדרות", "star": "בנדיקט קמברבאץ'", "director": "סטיבן מופאט ומארק גאטיס", "plot": "הבלש הכי מפורסם בעולם בלונדון של היום", "cats": ["drama", "action", "series"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/5y8co9DmLOhlFYYx37oIAL"},
+{"id": "t165", "title": "Homeland", "artist": "Hans Zimmer", "source": "ספיריט: סוס הפרא", "sourceEn": "Spirit: Stallion of the Cimarron", "type": "סרט", "year": "2002", "genre": "אנימציה, דרמה", "star": "ספיריט", "director": "קלי אסבורי ולורנה קוק", "plot": "סוס פרא במערב האמריקאי נלכד ומסרב להיכנע", "cats": ["animation", "drama"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6sNfKtgLF8AgFApf3ENVBe"},
+{"id": "t166", "title": "This Is Me", "artist": "Demi Lovato, Joe Jonas, Disney", "source": "קמפ רוק", "sourceEn": "Camp Rock", "type": "סרט", "year": "2008", "genre": "מחזות זמר", "star": "דמי לובאטו וג'ו ג'ונאס", "director": "מתיו דיאמונד", "plot": "נערה מגיעה למחנה קיץ למוזיקה ומעמידה פנים שהיא עשירה", "cats": ["musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/5pomCBdsTZSDCFHH8BAUQe"},
+{"id": "t167", "title": "Scotty Doesn't Know", "artist": "Lustra", "source": "יורוטריפ", "sourceEn": "EuroTrip", "type": "סרט", "year": "2004", "genre": "קומדיה", "star": "סקוט מכלוביץ'", "director": "ג'ף שאפר", "plot": "בוגר תיכון נוסע לאירופה למצוא את החברה לעט שלו", "cats": ["comedy"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/1LkoYGxmYpO6QSEvY5C0Zl"},
+{"id": "t168", "title": "Que Nos Volvamos a Ver", "artist": "Teenangels", "source": "כמעט מלאכים", "sourceEn": "Casi Ángeles", "type": "סדרה", "year": "2007", "genre": "דרמה, מחזות זמר, סדרות", "star": "להקת טינאנג'לס", "director": "כריס מוראנה", "plot": "ילדים יתומים בבית ספר מסתורי בבואנוס איירס", "cats": ["drama", "musical", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/5hDI2VtaUnvDXa0vhxNGZi", "region": "IL"},
+{"id": "t169", "title": "I'm Still Here (Jim's Theme)", "artist": "John Rzeznik", "source": "כוכב המטמון", "sourceEn": "Treasure Planet", "type": "סרט", "year": "2002", "genre": "אנימציה, מדע בדיוני ופנטזיה, אקשן והרפתקאות", "star": "ג'ים הוקינס", "director": "רון קלמנטס וג'ון מאסקר", "plot": "אי המטמון בחלל: נער ומפה לאוצר של פיראט", "cats": ["animation", "scifi", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6BfOhpHADzrvKN2kMPTMPv"},
+{"id": "t170", "title": "Rescue!", "artist": "Harry Gregson-Williams", "source": "סינבד: אגדת שבעת הימים", "sourceEn": "Sinbad: Legend of the Seven Seas", "type": "סרט", "year": "2003", "genre": "אנימציה, אקשן והרפתקאות", "star": "סינבד (בראד פיט)", "director": "טים ג'ונסון ופטריק גילמור", "plot": "מלח הרפתקן צריך להחזיר ספר שנגנב כדי להציל את חברו", "cats": ["animation", "action"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6dogbKRoS6YgShNGCvPMVo"},
+{"id": "t171", "title": "גאליס שיר פתיחה", "artist": "JH", "source": "גאליס", "sourceEn": "Galis", "type": "סדרה", "year": "2012", "genre": "אקשן והרפתקאות, מדע בדיוני ופנטזיה, סדרות", "star": "", "director": "דוד דחן ועידו דרור", "plot": "חניכים במחנה קיץ יוצאים לחפש אוצר ועיר אבודה", "cats": ["action", "scifi", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6CE6DWBq8FqWjxDbQ05Bf7", "region": "IL"},
+{"id": "t172", "title": "החממה", "artist": "JH", "source": "החממה", "sourceEn": "HaHamama", "type": "סדרה", "year": "1997", "genre": "דרמה, סדרות", "star": "", "director": "", "plot": "", "cats": ["drama", "series"], "gens": ["young"], "link": "https://open.spotify.com/track/6c4C5LFePKgvmXHBqANNzO", "region": "IL"},
+{"id": "t173", "title": "רגע עם דודלי", "artist": "Comedy Store", "source": "רגע עם דודלי", "sourceEn": "Rega Im Dodley", "type": "סדרה", "year": "1976", "genre": "קומדיה, סדרות", "star": "שלמה ניצן וציפי מור", "director": "שושנה צחור (מפיקה)", "plot": "בעל מכולת שכונתית, בובה שקמה לחיים ורובוט בשם חביתוש", "cats": ["comedy", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/0eF36890iucxYkodMrYX4I", "region": "IL"},
+{"id": "t174", "title": "קשקשתא", "artist": "Avi Mesika, דנידין ורון שלום", "source": "קישקשתא (מה פתאום)", "sourceEn": "Kishkashta", "type": "סדרה", "year": "1976", "genre": "קומדיה, סדרות", "star": "קישקשתא", "director": "תמר אדר (תסריט)", "plot": "קקטוס מדבר משוחח עם ילדים בטלוויזיה החינוכית", "cats": ["comedy", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/4ZWzcOwd34m6dPR3hed6RH", "region": "IL"},
+{"id": "t175", "title": "Lobby Music", "artist": "Kahoot!", "source": "קהוט!", "sourceEn": "Kahoot!", "type": "משחק", "year": "2013", "genre": "משחקי וידאו", "star": "", "director": "קהוט!", "plot": "משחק חידונים בכיתה, כל אחד עונה מהטלפון", "cats": ["games"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7IEdlE4ZwzPDxnoWFv10aj"},
+{"id": "t176", "title": "To Victory", "artist": "Tyler Bates", "source": "300", "sourceEn": "", "type": "סרט", "year": "2006", "genre": "אקשן והרפתקאות", "star": "ג'רארד באטלר", "director": "זאק סניידר", "plot": "שלוש מאות לוחמים ספרטנים נגד צבא פרסי ענק", "cats": ["action"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/0PQfyDuJBxQhx3NTUsAYiC"},
+{"id": "t177", "title": "Accidentally In Love", "artist": "Counting Crows", "source": "שרק 2", "sourceEn": "Shrek 2", "type": "סרט", "year": "2004", "genre": "אנימציה, קומדיה", "star": "שרק ופיונה", "director": "אנדרו אדמסון, קלי אסבורי וקונרד ורנון", "plot": "מפלצת ירוקה פוגשת את ההורים של אשתו בממלכת \"רחוק רחוק\"", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/04j67XNNVu1HI7JrIlMM3S"},
+{"id": "t178", "title": "אוטובוס הקסמים", "artist": "סנופקינים", "source": "אוטובוס הקסמים", "sourceEn": "The Magic School Bus", "type": "סדרה", "year": "1994", "genre": "אנימציה, סדרות", "star": "המורה פריזל", "director": "", "plot": "מורה מטורפת לוקחת את הכיתה לטיולים מדעיים באוטובוס שמשנה צורה", "cats": ["animation", "series"], "gens": ["young"], "link": "https://open.spotify.com/track/3mHIUHECavJYQuOr9zFHJg", "region": "IL"},
+{"id": "t179", "title": "Oh, Pretty Woman", "artist": "Roy Orbison", "source": "אישה יפה", "sourceEn": "Pretty Woman", "type": "סרט", "year": "1990", "genre": "קומדיה, דרמה", "star": "ג'וליה רוברטס וריצ'רד גיר", "director": "גארי מרשל", "plot": "איש עסקים עשיר שוכר נערת ליווי לשבוע, והם מתאהבים", "cats": ["comedy", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/52HAHV1j93s5B8GoTNI7DJ"},
+{"id": "t180", "title": "Alexander Hamilton", "artist": "Leslie Odom Jr., Daveed Diggs, Okieriete Onaodowan, Lin-Manuel Miranda, Phillipa Soo, Christopher Jackson, Original Broadway Cast of Hamilton", "source": "המילטון", "sourceEn": "Hamilton", "type": "מחזמר", "year": "2015", "genre": "מחזות זמר", "star": "לין-מנואל מירנדה", "director": "תומאס קייל", "plot": "ההיסטוריה של אחד מהאבות המייסדים של ארצות הברית, בהיפ-הופ", "cats": ["musical"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/4TTV7EcfroSLWzXRY6gLv6"},
+{"id": "t181", "title": "רחוב סומסום", "artist": "סנופקינים", "source": "רחוב סומסום", "sourceEn": "Sesame Street", "type": "סדרה", "year": "1983", "genre": "קומדיה, סדרות", "star": "ביג בירד ועוגיפלצת", "director": "", "plot": "בובות ואנשים ברחוב אחד, ולומדים אותיות ומספרים", "cats": ["comedy", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/7ak4JXeONvywF8bZs9YbIW", "region": "IL"},
+{"id": "t182", "title": "When Will My Life Begin?", "artist": "Mandy Moore, Disney", "source": "פלונטר", "sourceEn": "Tangled", "type": "סרט", "year": "2010", "genre": "אנימציה, מחזות זמר, קומדיה", "star": "רפונזל", "director": "נייתן גרנו וביירון הווארד", "plot": "נסיכה עם שיער ארוך במיוחד נעולה במגדל כבר 18 שנה", "cats": ["animation", "musical", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/03xWMkKEbeO4SnylA53ipj"},
+{"id": "t183", "title": "We Don't Talk About Bruno", "artist": "Carolina Gaitán - La Gaita, Mauro Castillo, Adassa, Rhenzy Feliz, Diane Guerrero, Stephanie Beatriz, Encanto - Cast", "source": "אנקנטו", "sourceEn": "Encanto", "type": "סרט", "year": "2021", "genre": "אנימציה, מחזות זמר", "star": "מירבל", "director": "ג'ארד בוש וביירון הווארד", "plot": "משפחה קולומביאנית שלכולם בה יש כוח קסום, חוץ מנערה אחת", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/52xJxFP6TqMuO4Yt0eOkMz"},
+{"id": "t184", "title": "NARUTO Main Theme", "artist": "MUSASHI PROJECT", "source": "נארוטו", "sourceEn": "Naruto", "type": "סדרה", "year": "2002", "genre": "אנימה, אקשן והרפתקאות, סדרות", "star": "נארוטו אוזומקי", "director": "מסאשי קישימוטו (מנגה)", "plot": "נינג'ה צעיר ושובב שחולם להיות מנהיג הכפר", "cats": ["anime", "action", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/5kKloaKFvAuDNFi8m52hxy"},
+{"id": "t185", "title": "כל הכבוד", "artist": "Yehoram Gaon, The Brilliantines", "source": "קזבלן", "sourceEn": "Kazablan", "type": "סרט", "year": "1973", "genre": "מחזות זמר, דרמה", "star": "יהורם גאון", "director": "מנחם גולן", "plot": "גבר מרוקאי קשוח ביפו מתאהב בבחורה מבית אשכנזי", "cats": ["musical", "drama"], "gens": ["adults"], "link": "https://open.spotify.com/track/0ALzamKfboXFBErNK3qMyC", "region": "IL"},
+{"id": "t186", "title": "The Spectacular Spider-Man Main Theme", "artist": "Geek Music", "source": "ספיידרמן המופלא", "sourceEn": "The Spectacular Spider-Man", "type": "סדרה", "year": "2008", "genre": "אנימציה, גיבורי על, אקשן והרפתקאות, סדרות", "star": "פיטר פארקר", "director": "גרג וייסמן וויק קוק", "plot": "תלמיד תיכון שננשך על ידי עכביש", "cats": ["animation", "heroes", "action", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/1lehjJeIwuFObvhBdD1R0c"},
+{"id": "t187", "title": "Once Upon A Time", "artist": "Geek Music", "source": "הנסיכה הקסומה", "sourceEn": "The Princess Bride", "type": "סרט", "year": "1987", "genre": "קומדיה, מדע בדיוני ופנטזיה", "star": "קרי אלווס ורובין רייט", "director": "רוב ריינר", "plot": "סבא מקריא לנכד החולה סיפור על אהבה אמיתית, פיראטים וענק", "cats": ["comedy", "scifi"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/3ie5T7cNKkygXtM1Eagkti"},
+{"id": "t188", "title": "Hawaii 5-0", "artist": "The Royal Philharmonic Concert Orchestra", "source": "הוואי 5-0", "sourceEn": "Hawaii Five-O", "type": "סדרה", "year": "1968", "genre": "אקשן והרפתקאות, סדרות", "star": "ג'ק לורד", "director": "לאונרד פרימן", "plot": "יחידת משטרה מיוחדת באיים הטרופיים", "cats": ["action", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/0AUWZaBnDPZ2CVMB2fgoiO"},
+{"id": "t189", "title": "The Addams Family", "artist": "The City of Prague Philharmonic Orchestra", "source": "משפחת אדמס", "sourceEn": "The Addams Family", "type": "סדרה", "year": "1964", "genre": "קומדיה, סדרות", "star": "גומז ומורטישיה", "director": "דייוויד לוי", "plot": "משפחה מקאברית ומוזרה שמחה מאוד בחיים שלה, עם יד שמסתובבת לבד", "cats": ["comedy", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/4rzBn7FbXAel09UcinvyOA"},
+{"id": "t190", "title": "Theme", "artist": "Daniel Caine Orchestra", "source": "The A-Team", "sourceEn": "", "type": "סדרה", "year": "1983", "genre": "אקשן והרפתקאות, סדרות", "star": "ג'ורג' פפרד ומיסטר טי", "director": "פרנק לופו וסטיבן ג'. קאנל", "plot": "חבורת חיילים לשעבר, מבוקשים על ידי הצבא, עוזרים לאנשים בצרה", "cats": ["action", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/4cdHlUOUlw0GCtq4yJGMn1"},
+{"id": "t191", "title": "All in the Family Theme", "artist": "Family TV", "source": "הכל במשפחה", "sourceEn": "All in the Family", "type": "סדרה", "year": "1971", "genre": "קומדיה, סדרות", "star": "קרול אוקונור", "director": "נורמן ליר", "plot": "אבא שמרן ובוטה מתווכח עם כל המשפחה בקווינס", "cats": ["comedy", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/5fbloMRKZTg35GLXy7GCgc"},
+{"id": "t192", "title": "תן לשים ת'ראש על דיונה", "artist": "Naftali Alter, HaGashash HaHiver", "source": "גבעת חלפון אינה עונה", "sourceEn": "Givat Halfon Eina Ona", "type": "סרט", "year": "1976", "genre": "קומדיה", "star": "הגשש החיוור", "director": "אסי דיין", "plot": "מילואימניקים במוצב נידח בסיני והשכנים מהכפר", "cats": ["comedy"], "gens": ["adults"], "link": "https://open.spotify.com/track/2kM3mUQGKfY0dSOdg2C4Yq", "region": "IL"},
+{"id": "t193", "title": "שיר הלהקה", "artist": "Participants of 'Ha-Lahaka'", "source": "הלהקה", "sourceEn": "HaLahaka", "type": "סרט", "year": "1978", "genre": "מחזות זמר, דרמה", "star": "גידי גוב ואחרים", "director": "אבי נשר", "plot": "להקה צבאית בשנות ה-60 עוברת חזרות וחיים ביחד", "cats": ["musical", "drama"], "gens": ["adults"], "link": "https://open.spotify.com/track/0kBrJwlRXShzLZlZnBvJIs", "region": "IL"},
+{"id": "t194", "title": "שתי אצבעות מצידון", "artist": "Avi Sinvani", "source": "שתי אצבעות מצידון", "sourceEn": "Shtei Etzbaot MiTzidon", "type": "סרט", "year": "1986", "genre": "דרמה", "star": "", "director": "אלי כהן", "plot": "חיילים צעירים בלבנון בתחילת שנות ה-80", "cats": ["drama"], "gens": ["adults"], "link": "https://open.spotify.com/track/2pyS1wida5t7tqWXxEdTXJ", "region": "IL"},
+{"id": "t195", "title": "Six Million Dollar Man Theme", "artist": "Geoff Love & His Orchestra", "source": "האיש של שישה מיליון דולר", "sourceEn": "The Six Million Dollar Man", "type": "סדרה", "year": "1974", "genre": "אקשן והרפתקאות, מדע בדיוני ופנטזיה, סדרות", "star": "לי מייג'ורס", "director": "מבוסס על ספר של מרטין קיידין", "plot": "אסטרונאוט שנפצע קשה משוקם עם איברים ביוניים ונעשה סוכן", "cats": ["action", "scifi", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/1way1fDINaFVquTrsuOjOa"},
+{"id": "t196", "title": "That 70's Show TV Theme", "artist": "Hollywoood TV Classics", "source": "מופע שנות ה-70", "sourceEn": "That '70s Show", "type": "סדרה", "year": "1998", "genre": "קומדיה, סדרות", "star": "טופר גרייס ואשטון קוצ'ר", "director": "בוני טרנר וטרי טרנר", "plot": "חבורת נערים במרתף בוויסקונסין, בשנות ה-70", "cats": ["comedy", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/1v7nNcfmQEQHfSPMeoHoxj"},
+{"id": "t197", "title": "Star Trek: Voyager", "artist": "Jerry Goldsmith", "source": "מסע בין כוכבים: וויאג'ר", "sourceEn": "Star Trek: Voyager", "type": "סדרה", "year": "1995", "genre": "מדע בדיוני ופנטזיה, סדרות", "star": "קייט מלגרו (הקפטנית ג'יינוויי)", "director": "ריק ברמן, מייקל פילר וג'רי טיילור", "plot": "ספינת חלל נזרקת לקצה השני של הגלקסיה ומנסה לחזור הביתה", "cats": ["scifi", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/6zqrAStxnMBLa0tvm3lXMP"},
+{"id": "t198", "title": "Fairly Odd Parents", "artist": "Tainted Flavor", "source": "הסנדקים הקסומים", "sourceEn": "The Fairly OddParents", "type": "סדרה", "year": "2001", "genre": "אנימציה, קומדיה, סדרות", "star": "טימי טרנר", "director": "בוץ' הרטמן", "plot": "ילד מוזנח מקבל שני סנדקים קסומים שמגשימים לו משאלות", "cats": ["animation", "comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/6Azblm7q0d55uqQDqS8AHP"},
+{"id": "t199", "title": "The Muppet Show Theme", "artist": "The Muppets, Joanna Newsom", "source": "החבובות", "sourceEn": "The Muppet Show", "type": "סדרה", "year": "1976", "genre": "קומדיה, מחזות זמר, סדרות", "star": "קרמיט הצפרדע ומיס פיגי", "director": "ג'ים הנסון", "plot": "מופע בידור עם בובות, ועם צפרדע ירוקה שמנהלת את הכול", "cats": ["comedy", "musical", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/2fFnUnsRZ11zSqJoZalmxq"},
+{"id": "t200", "title": "Believe In Yourself", "artist": "Geek Music", "source": "ארתור", "sourceEn": "Arthur", "type": "סדרה", "year": "1996", "genre": "אנימציה, סדרות", "star": "ארתור", "director": "מרק בראון (ספרים)", "plot": "אוכל נמלים עם משקפיים בכיתה ג'", "cats": ["animation", "series"], "gens": ["kids", "young"], "link": "https://open.spotify.com/track/1mRmjZNFFjD23AGokkcvLr"},
+{"id": "t201", "title": "קופיקו", "artist": "שמוליק נויפלד", "source": "קופיקו", "sourceEn": "Kofiko", "type": "סדרה", "year": "1993", "genre": "קומדיה, סדרות", "star": "קופיקו", "director": "תמר בורנשטיין-לזר (ספרים)", "plot": "קוף מדבר ושובב מאפריקה נוחת אצל משפחה ישראלית", "cats": ["comedy", "series"], "gens": ["kids", "young"], "link": "https://open.spotify.com/track/2b7FDbyqRoAVEc0IviLcYy", "region": "IL"},
+{"id": "t202", "title": "Time Warp", "artist": "Little Nell, Patricia Quinn, Richard O'Brien", "source": "מופע הקולנוע של רוקי", "sourceEn": "The Rocky Horror Picture Show", "type": "סרט", "year": "1975", "genre": "מחזות זמר, קומדיה", "star": "טים קרי", "director": "ג'ים שרמן", "plot": "זוג מאורסים נתקע בטירה של מדען מטורף מכוכב אחר", "cats": ["musical", "comedy"], "gens": ["adults"], "link": "https://open.spotify.com/track/4WFeJTXNHIS2wURtwlAkhu"},
+{"id": "t203", "title": "Fame", "artist": "Irene Cara", "source": "תהילה", "sourceEn": "Fame", "type": "סרט", "year": "1980", "genre": "מחזות זמר, דרמה", "star": "איירין קארה", "director": "אלן פרקר", "plot": "תלמידים בבית ספר לאמנויות הבמה בניו יורק", "cats": ["musical", "drama"], "gens": ["adults"], "link": "https://open.spotify.com/track/5CI1FP2Volc9wjz2MBZsGx"},
+{"id": "t204", "title": "THE LOVE BOAT", "artist": "Dominik Hauser", "source": "ספינת האהבה", "sourceEn": "The Love Boat", "type": "סדרה", "year": "1977", "genre": "קומדיה, סדרות", "star": "גאווין מקלאוד (הקפטן סטובינג)", "director": "אהרון ספלינג (מפיק)", "plot": "על ספינת תענוגות, ובכל פרק נוסעים חדשים מתאהבים", "cats": ["comedy", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/2meiPQRfkgNhDcj6THp37y"},
+{"id": "t205", "title": "Dallas", "artist": "Dominik Hauser", "source": "דאלאס", "sourceEn": "Dallas", "type": "סדרה", "year": "1978", "genre": "דרמה, סדרות", "star": "לארי הגמן (ג'יי.אר.)", "director": "דייוויד ג'ייקובס", "plot": "משפחת טייקוני נפט בטקסס, ומי ירה בג'יי.אר.?", "cats": ["drama", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/2vuzSRHcqyoAylvQNADhqQ"},
+{"id": "t206", "title": "Don't Stop Believin'", "artist": "Glee Cast", "source": "גלי", "sourceEn": "Glee", "type": "סדרה", "year": "2009", "genre": "מחזות זמר, קומדיה, סדרות", "star": "ליאה מישל", "director": "ריאן מרפי", "plot": "מועדון שירה בתיכון, מלא בלוזרים", "cats": ["musical", "comedy", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/6rjnRocdCULjLF61x2NR5e"},
+{"id": "t207", "title": "Opening Travel Music", "artist": "David Newman", "source": "עידן הקרח", "sourceEn": "Ice Age", "type": "סרט", "year": "2002", "genre": "אנימציה, קומדיה", "star": "מני, סיד ודייגו", "director": "כריס ודג'", "plot": "ממותה, עצלן וטיגריס מחזירים תינוק אנושי למשפחה. ויש סנאי עם בלוט", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/3ZAFRtKXv5AZFLcs4Nox7x"},
+{"id": "t208", "title": "A Bug's Life Suite", "artist": "Randy Newman", "source": "באג לייף", "sourceEn": "A Bug's Life", "type": "סרט", "year": "1998", "genre": "אנימציה, קומדיה", "star": "פליק", "director": "ג'ון לאסטר", "plot": "נמלה ממציאה שוכרת חבורת חרקים מקרקס כדי להילחם בחגבים", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/407YIDqsL4S3ZJ2BOFg4P0"},
+{"id": "t209", "title": "Nemo Egg (Main Title)", "artist": "Thomas Newman", "source": "מוצאים את נמו", "sourceEn": "Finding Nemo", "type": "סרט", "year": "2003", "genre": "אנימציה, קומדיה", "star": "מרלין ודורי", "director": "אנדרו סטנטון", "plot": "אבא דג ליצן חוצה את האוקיינוס כדי למצוא את הבן שלו", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/7jSQaXLzpLHjSQTev2krvT"},
+{"id": "t210", "title": "Define Dancing", "artist": "Thomas Newman", "source": "וול-E", "sourceEn": "WALL-E", "type": "סרט", "year": "2008", "genre": "אנימציה, מדע בדיוני ופנטזיה", "star": "וול-E ואיב", "director": "אנדרו סטנטון", "plot": "רובוט מנקה בודד על כדור הארץ הנטוש מתאהב ברובוטית", "cats": ["animation", "scifi"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/5zeaIcBVA0Ta8JVp1S5zDM"},
+{"id": "t211", "title": "Baywatch Theme", "artist": "TV Theme Kings", "source": "משמר המפרץ", "sourceEn": "Baywatch", "type": "סדרה", "year": "1989", "genre": "אקשן והרפתקאות, דרמה, סדרות", "star": "דייוויד האסלהוף ופמלה אנדרסון", "director": "מייקל ברק, דאגלס שוורץ וגרגורי בונאן", "plot": "מצילים בחוף בקליפורניה, בבגדי ים אדומים", "cats": ["action", "drama", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/1xU97Kc7m8nUPJb077qeYA"},
+{"id": "t212", "title": "Tehran", "artist": "Mark Eliyahu", "source": "טהרן", "sourceEn": "Tehran", "type": "סדרה", "year": "2020", "genre": "דרמה, אקשן והרפתקאות, סדרות", "star": "ניב סולטן", "director": "משה זונדר", "plot": "סוכנת מוסד בזהות בדויה במשימה באיראן", "cats": ["drama", "action", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/3apsR9nNEWPiNHrttNMzX1", "region": "IL"},
+{"id": "t213", "title": "Nature Boy", "artist": "Sahr Ngaujah, Aaron Tveit, Original Broadway Cast of Moulin Rouge! The Musical", "source": "מולן רוז'", "sourceEn": "Moulin Rouge!", "type": "סרט", "year": "2001", "genre": "מחזות זמר, דרמה", "star": "ניקול קידמן ויואן מקגרגור", "director": "באז לורמן", "plot": "סופר עני מתאהב ברקדנית במועדון הלילה הכי מפורסם בפריז", "cats": ["musical", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/546suJrCUK3Lp6PYMvfapn"},
+{"id": "t214", "title": "Where Is My Mind?", "artist": "Pixies", "source": "מועדון קרב", "sourceEn": "Fight Club", "type": "סרט", "year": "1999", "genre": "דרמה", "star": "בראד פיט ואדוארד נורטון", "director": "דייוויד פינצ'ר", "plot": "עובד משרד עם נדודי שינה מקים מועדון מכות סודי. החוק הראשון: לא מדברים עליו", "cats": ["drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/0KzAbK6nItSqNh8q70tb0K"},
+{"id": "t215", "title": "SUBWAY SURFERS (Main Theme)", "artist": "Subway Surfers", "source": "סאבווי סרפרס", "sourceEn": "Subway Surfers", "type": "משחק", "year": "2012", "genre": "משחקי וידאו", "star": "ג'ייק", "director": "קילו וסייבו", "plot": "נער שמרסס גרפיטי בורח מפקח ומכלב לאורך פסי רכבת", "cats": ["games"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/1Dp12QxugzTQHwnTvL5Gji"},
+{"id": "t216", "title": "Welcome, Fruit Ninja", "artist": "Halfbrick", "source": "פרוט נינג'ה", "sourceEn": "Fruit Ninja", "type": "משחק", "year": "2010", "genre": "משחקי וידאו", "star": "", "director": "הלפבריק", "plot": "חותכים פירות באוויר עם האצבע ונזהרים מפצצות", "cats": ["games"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/2CW8ShOe5zKUIvS89Nnw7X"},
+{"id": "t217", "title": "Candy Crush Theme", "artist": "Anime Kei", "source": "קנדי קראש", "sourceEn": "Candy Crush Saga", "type": "משחק", "year": "2012", "genre": "משחקי וידאו", "star": "", "director": "קינג", "plot": "מחליפים סוכריות ומסדרים שלוש בשורה", "cats": ["games"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/2GeWZkWBE9GT5xyJ6U5Ign"},
+{"id": "t218", "title": "School of Rock", "artist": "School of Rock Cast", "source": "בית ספר לרוק", "sourceEn": "School of Rock", "type": "סרט", "year": "2003", "genre": "קומדיה, מחזות זמר", "star": "ג'ק בלאק", "director": "ריצ'רד לינקלייטר", "plot": "מוזיקאי מובטל מתחזה למורה מחליף והופך כיתה ללהקת רוק", "cats": ["comedy", "musical"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/5khUNWckizKC1tDTRRjvJp"},
+{"id": "t219", "title": "Kickapoo", "artist": "Tenacious D", "source": "טנישס די", "sourceEn": "Tenacious D in The Pick of Destiny", "type": "סרט", "year": "2006", "genre": "קומדיה, מחזות זמר", "star": "ג'ק בלאק וקייל גאס", "director": "ליאם לינץ'", "plot": "שני רוקרים יוצאים למסע למצוא מפרט קסום של השטן", "cats": ["comedy", "musical"], "gens": ["young"], "link": "https://open.spotify.com/track/7lFgli7y2vo7sjgynHZzBP"},
+{"id": "t220", "title": "Look On The Bright Side Of Life (All Things Dull And Ugly)", "artist": "Monty Python", "source": "חייו של בריאן", "sourceEn": "Monty Python's Life of Brian", "type": "סרט", "year": "1979", "genre": "קומדיה", "star": "גרהם צ'פמן", "director": "טרי ג'ונס", "plot": "בחור שנולד באורווה הסמוכה מתבלבלים בינו לבין המשיח", "cats": ["comedy"], "gens": ["adults"], "link": "https://open.spotify.com/track/4yEoBe0b9paEGQrUIGxBCb"},
+{"id": "t221", "title": "Fauda (Theme)", "artist": "Fauda", "source": "פאודה", "sourceEn": "Fauda", "type": "סדרה", "year": "2015", "genre": "דרמה, אקשן והרפתקאות, סדרות", "star": "ליאור רז", "director": "ליאור רז ואבי יששכרוף", "plot": "יחידת מסתערבים פועלת בשטחים", "cats": ["drama", "action", "series"], "gens": ["young", "adults"], "link": "https://www.youtube.com/watch?v=exkFUMka4bw", "region": "IL"},
+{"id": "t222", "title": "דני הוליווד", "artist": "JH", "source": "דני הוליווד", "sourceEn": "Danny Hollywood", "type": "סדרה", "year": "2008", "genre": "מחזות זמר, דרמה, מדע בדיוני ופנטזיה, סדרות", "star": "רן דנקר", "director": "יואב צפיר ואורי גרוס", "plot": "נער נוסע בזמן ומתאהב, עם הרבה מוזיקה", "cats": ["musical", "drama", "scifi", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/715zJksEH4CJaM8YukGfbw", "region": "IL"},
+{"id": "t223", "title": "Laid", "artist": "James", "source": "אמריקן פאי", "sourceEn": "American Pie", "type": "סרט", "year": "1999", "genre": "קומדיה", "star": "ג'ייסון ביגס", "director": "פול וייץ וכריס וייץ", "plot": "ארבעה חברים בתיכון מתחייבים לאבד את הבתולים עד הנשף", "cats": ["comedy"], "gens": ["young"], "link": "https://open.spotify.com/track/2CdS3DRqWR5LAhy4hM5X9W", "check": true},
+{"id": "t224", "title": "החברה הטובים", "artist": "Naarei Raful", "source": "החבר'ה הטובים", "sourceEn": "HaHevre HaTovim", "type": "סדרה", "year": "1999", "genre": "דרמה, סדרות", "star": "", "director": "ליאורה קמנצקי", "plot": "שני אחים ממשפחה קשת יום בראשון לציון, אחד בתיכון ואחד עבריין משוחרר", "cats": ["drama", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/0OlSSOH3KTCKvgrtbaatU6", "region": "IL"},
+{"id": "t225", "title": "עיניים אלי", "artist": "ECHO, Tomer Katz, D Fine Us", "source": "המפקדת", "sourceEn": "HaMefakedet (Dismissed)", "type": "סדרה", "year": "2021", "genre": "דרמה, קומדיה, סדרות", "star": "", "director": "עטרה פריש וניר ברגר", "plot": "קבוצת טירוניות ומפקדת צעירה בטירונות", "cats": ["drama", "comedy", "series"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/25PmUhHi5cjYKFkPAuCXrZ", "region": "IL"},
+{"id": "t226", "title": "איזה עולם", "artist": "Teapacks", "source": "שמש", "sourceEn": "Shemesh", "type": "סדרה", "year": "1997", "genre": "קומדיה, סדרות", "star": "צביקה הדר ואליעד נחום", "director": "צביקה הדר", "plot": "בחור מבאר שבע עובר לתל אביב ופותח בר בשם 'אימפריית השמש'", "cats": ["comedy", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/2aClpKyOQF2mQE5arIemZQ", "region": "IL"},
+{"id": "t227", "title": "Main Title (The Notebook)", "artist": "Aaron Zigman", "source": "היומן", "sourceEn": "The Notebook", "type": "סרט", "year": "2004", "genre": "דרמה", "star": "ריאן גוסלינג וריצ'ל מקאדמס", "director": "ניק קסבטס", "plot": "אדם זקן מקריא לאישה בבית אבות סיפור אהבה מהקיץ של 1940", "cats": ["drama"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/06xNkl12TrxwGYrwTGlUUd"},
+{"id": "t228", "title": "Guardians Of The Galaxy - Main Theme", "artist": "Geek Music", "source": "שומרי הגלקסיה", "sourceEn": "Guardians of the Galaxy", "type": "סרט", "year": "2014", "genre": "גיבורי על, מדע בדיוני ופנטזיה, אקשן והרפתקאות, קומדיה", "star": "כריס פראט", "director": "ג'יימס גאן", "plot": "חבורת פושעים בחלל, כולל עץ שמדבר ודביבון, מצילה את הגלקסיה", "cats": ["heroes", "scifi", "action", "comedy"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/05cDN6pXwPzHDMdMRuWvle"},
+{"id": "t229", "title": "X-Men '97 Theme", "artist": "The Newton Brothers", "source": "אקס-מן", "sourceEn": "X-Men: The Animated Series", "type": "סדרה", "year": "1992", "genre": "אנימציה, גיבורי על, אקשן והרפתקאות, סדרות", "star": "וולברין", "director": "", "plot": "מוטנטים עם כוחות על נלחמים בעולם שפוחד מהם", "cats": ["animation", "heroes", "action", "series"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/3GIu4yGiUgvDi9ERewkbIa"},
+{"id": "t230", "title": "Space Jam", "artist": "Quad City DJ's", "source": "ספייס ג'אם", "sourceEn": "Space Jam", "type": "סרט", "year": "1996", "genre": "קומדיה, אנימציה", "star": "מייקל ג'ורדן ובאגס באני", "director": "ג'ו פיטקה", "plot": "כוכב כדורסל משחק עם דמויות מצוירות נגד חייזרים", "cats": ["comedy", "animation"], "gens": ["teens", "young", "adults"], "link": "https://open.spotify.com/track/683hRieVmYdAhVA1DkjSAk"},
+{"id": "t231", "title": "Run Llama Run", "artist": "John Debney", "source": "הקיסר נעשה ידידותי", "sourceEn": "The Emperor's New Groove", "type": "סרט", "year": "2000", "genre": "אנימציה, קומדיה", "star": "קוזקו", "director": "מארק דינדל", "plot": "קיסר צעיר ומפונק הופך ללמה", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/0is3TXic9WVC1IONbQnl9b"},
+{"id": "t232", "title": "Angry Birds Theme", "artist": "Ari Pulkkinen", "source": "אנגרי בירדס", "sourceEn": "Angry Birds", "type": "משחק", "year": "2009", "genre": "משחקי וידאו", "star": "הציפורים הכועסות", "director": "רוביו", "plot": "מעיפים ציפורים מקלע על חזירים ירוקים שגנבו להן ביצים", "cats": ["games"], "gens": ["kids", "teens", "young", "adults"], "link": "https://open.spotify.com/track/0umfaFH9whLN1JwyGw8ZyL"},
+{"id": "t233", "title": "The Winner Is", "artist": "DeVotchKa, Mychael Danna", "source": "מיס סאנשיין הקטנה", "sourceEn": "Little Miss Sunshine", "type": "סרט", "year": "2006", "genre": "קומדיה, דרמה", "star": "אביגייל ברסלין", "director": "ג'ונתן דייטון ווולרי פאריס", "plot": "משפחה מתפרקת נוסעת במיניבוס צהוב לתחרות יופי של ילדה קטנה", "cats": ["comedy", "drama"], "gens": ["young", "adults"], "link": "https://open.spotify.com/track/7wFEzF8FbofVlQS1OcbghM"},
+{"id": "t234", "title": "Main Title - Dumbo", "artist": "Frank Churchill, Oliver Wallace", "source": "דמבו", "sourceEn": "Dumbo", "type": "סרט", "year": "1941", "genre": "אנימציה", "star": "דמבו", "director": "בן שארפסטין", "plot": "פיל קטן עם אוזניים ענקיות מגלה שהוא יכול לעוף", "cats": ["animation"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/1IKeuayT6d6vTjOXTk4SN5"},
+{"id": "t235", "title": "Life is a Highway", "artist": "Rascal Flatts", "source": "מכוניות", "sourceEn": "Cars", "type": "סרט", "year": "2006", "genre": "אנימציה, קומדיה", "star": "ברק מקווין", "director": "ג'ון לאסטר", "plot": "מכונית מרוץ יהירה נתקעת בעיירה קטנה על כביש 66", "cats": ["animation", "comedy"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/5gB2IrxOCX2j9bMnHKP38i"},
+{"id": "t236", "title": "The Suite Life of Zack and Cody", "artist": "TV Tunesters", "source": "החיים המתוקים של זאק וקודי", "sourceEn": "The Suite Life of Zack & Cody", "type": "סדרה", "year": "2005", "genre": "קומדיה, סדרות", "star": "דילן וקול ספראוס", "director": "דני קלקר ומרק אדלר", "plot": "תאומים שובבים גרים במלון יוקרה בבוסטון", "cats": ["comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/319ooxNAFbQwUd06caRY5Y"},
+{"id": "t237", "title": "Zoey 101 Theme Song", "artist": "Kids Superstars", "source": "זואי 101", "sourceEn": "Zoey 101", "type": "סדרה", "year": "2005", "genre": "קומדיה, סדרות", "star": "ג'יימי לין ספירס", "director": "דן שניידר", "plot": "נערה בין הבנות הראשונות בפנימייה שהייתה רק לבנים", "cats": ["comedy", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/2TY8iYuOG8OmGYKYh7cDlC"},
+{"id": "t238", "title": "Gossip Girl", "artist": "Ecomog", "source": "אחת שיודעת", "sourceEn": "Gossip Girl", "type": "סדרה", "year": "2007", "genre": "דרמה, סדרות", "star": "בלייק לייבלי", "director": "ג'וש שוורץ וסטפני סאבאג'", "plot": "נוער עשיר במנהטן ובלוג רכילות אנונימי שיודע הכול", "cats": ["drama", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/1SZqtY3fbb6AbEx6GA74AF"},
+{"id": "t239", "title": "The Weekend Whip", "artist": "Geek Music", "source": "נינג'גו", "sourceEn": "Lego Ninjago", "type": "סדרה", "year": "2011", "genre": "אנימציה, אקשן והרפתקאות, סדרות", "star": "לויד ונינג'ות הלגו", "director": "", "plot": "ארבעה נינג'ות מלגו לומדים ספינג'יטסו", "cats": ["animation", "action", "series"], "gens": ["kids", "teens"], "link": "https://open.spotify.com/track/5IafjlexGLyxPM7nLNBqEn"},
+{"id": "t240", "title": "Lego Racers", "artist": "lil dopek, lil yebaka", "source": "לגו רייסרס", "sourceEn": "Lego Racers", "type": "משחק", "year": "1999", "genre": "משחקי וידאו", "star": "", "director": "לגו", "plot": "מרוצי מכוניות שבונים מלבני לגו", "cats": ["games"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/45qNprAuEG4hJvlv2qYGa7", "check": true},
+{"id": "t241", "title": "Dora The Explorer Theme", "artist": "Dora The Explorer", "source": "דורה", "sourceEn": "Dora the Explorer", "type": "סדרה", "year": "2000", "genre": "אנימציה, סדרות", "star": "דורה וקופיקו בוטס", "director": "כריס גיפורד, ואלרי וולש ואריק ויינר", "plot": "ילדה עם תיק ומפה יוצאת להרפתקאות ושואלת את הצופים", "cats": ["animation", "series"], "gens": ["kids", "teens"], "link": "https://open.spotify.com/track/41uJUBetzpoSXEBABYdwxb"},
+{"id": "t242", "title": "The Powerpuff Girls (Theme Song) - [VGR Holiday Remix]", "artist": "Powerpuff Girls, VGR", "source": "בנות הפאואר פאף", "sourceEn": "The Powerpuff Girls", "type": "סדרה", "year": "1998", "genre": "אנימציה, גיבורי על, אקשן והרפתקאות, סדרות", "star": "בלוסום, באבלס ובאטרקאפ", "director": "קרייג מקראקן", "plot": "שלוש ילדות עם כוחות על שנוצרו מסוכר, תבלינים וכל דבר נחמד", "cats": ["animation", "heroes", "action", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/60Rmez2GZtZhLvnDTq4TkC"},
+{"id": "t243", "title": "Warriors (She-Ra and the Princesses of Power Theme Song)", "artist": "Aaliyah Rose", "source": "שי-רה ונסיכות הכוח", "sourceEn": "She-Ra and the Princesses of Power", "type": "סדרה", "year": "2018", "genre": "אנימציה, אקשן והרפתקאות, מדע בדיוני ופנטזיה, סדרות", "star": "אדורה", "director": "נ.ד. סטיבנסון", "plot": "לוחמת צעירה מגלה חרב קסומה ועוברת לצד של המורדים", "cats": ["animation", "action", "scifi", "series"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/7CKRTXTnDfo0Go8AgXp1tW"},
+{"id": "t244", "title": "Boogie Wonderland", "artist": "Brittany Murphy", "source": "הפי פיט", "sourceEn": "Happy Feet", "type": "סרט", "year": "2006", "genre": "אנימציה, מחזות זמר", "star": "מאמבל", "director": "ג'ורג' מילר", "plot": "פינגווין קיסרי שלא יודע לשיר, אבל רוקד סטפס", "cats": ["animation", "musical"], "gens": ["kids", "teens", "young"], "link": "https://open.spotify.com/track/40dVtzJ64B65gd8HMylU7o"},
+{"id": "t245", "title": "העיר הזאת", "artist": "Amit Ulman, Jimbo J, Isaac DaBom", "source": "העיר הזאת", "sourceEn": "HaIr HaZot", "type": "סרט", "year": "2023", "genre": "מחזות זמר", "star": "", "director": "עמית אולמן", "plot": "אופרת ראפ בלשית", "cats": ["musical"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/5HblBYjeZKKpf28QTtPZdF", "region": "IL"},
+{"id": "t246", "title": "הילדים מגבעת נפולאון", "artist": "Dan Toren", "source": "הילדים מגבעת נפוליאון", "sourceEn": "HaYeladim MiGivat Napoleon", "type": "סדרה", "year": "2001", "genre": "דרמה, סדרות", "star": "יון תומרקין", "director": "גידי דר, גור בנטוויץ' ושלמה משיח", "plot": "ילדים מרמת גן מבלים את הקיץ בפענוח תעלומות", "cats": ["drama", "series"], "gens": ["teens", "young"], "link": "https://open.spotify.com/track/0AiouPIC2oWqjZsedaO3nK", "region": "IL"},
+{"id": "t247", "title": "A Dream Is a Wish Your Heart Makes", "artist": "Ilene Woods, Mice Chorus", "source": "סינדרלה", "sourceEn": "Cinderella", "type": "סרט", "year": "1950", "genre": "אנימציה, מחזות זמר", "star": "סינדרלה", "director": "קלייד ג'רונימי, המילטון לוסקי ווילפרד ג'קסון", "plot": "נערה שמשרתת את אמה החורגת מקבלת עזרה מסנדקית ונעל זכוכית", "cats": ["animation", "musical"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/6PiTsEEiNYU9a9xXowi9i5"},
+{"id": "t248", "title": "Heigh-Ho", "artist": "The Dwarf Chorus", "source": "שלגיה ושבעת הגמדים", "sourceEn": "Snow White and the Seven Dwarfs", "type": "סרט", "year": "1937", "genre": "אנימציה, מחזות זמר", "star": "שלגיה", "director": "דייוויד הנד", "plot": "נסיכה בורחת ליער מהמלכה המרשעת וגרה עם שבעה גמדים", "cats": ["animation", "musical"], "gens": ["kids", "young", "adults"], "link": "https://open.spotify.com/track/4OkD0WYpUTu8eJcDDVJERl"},
+{"id": "t249", "title": "Woke Up This Morning", "artist": "Alabama 3", "source": "הסופרנוס", "sourceEn": "The Sopranos", "type": "סדרה", "year": "1999", "genre": "דרמה, סדרות", "star": "ג'יימס גנדולפיני", "director": "דייוויד צ'ייס", "plot": "בוס מאפיה בניו ג'רזי הולך לפסיכולוגית", "cats": ["drama", "series"], "gens": ["adults"], "link": "https://open.spotify.com/track/1cuclT4cacekr88IvVtCpz"},
+{"id": "y1", "title": "היה היה", "artist": "שיר הפתיחה בעברית", "source": "היה היה", "sourceEn": "Il était une fois... (Once Upon a Time...)", "type": "סדרה", "year": "1978", "genre": "אנימציה, סדרות", "star": "המאסטרו, הזקן עם הזקן הלבן הארוך", "director": "אלבר באריי", "plot": "סדרה צרפתית מצוירת שמלמדת היסטוריה, מדע וגוף האדם, עם אותן דמויות בכל עונה", "cats": ["animation", "series"], "gens": ["young", "adults"], "region": "IL", "link": "https://www.youtube.com/watch?v=sk0Siv4Z0RA"}
+];
+const FACTS = [
+  {key:"type", label:"סוג"},
+  {key:"year", label:"שנה"},
+  {key:"genre", label:"ז'אנר"},
+  {key:"star", label:"כוכב/דמות"},
+  {key:"director", label:"במאי/יוצר"},
+  {key:"plot", label:"על מה זה"},
+  {key:"artist", label:"מבצע השיר"},
+  {key:"title", label:"שם השיר"}
+];
+const CATS = [
+  {key:"animation", label:"אנימציה", ico:"🎨"},
+  {key:"anime", label:"אנימה", ico:"🍥"},
+  {key:"musical", label:"מחזות זמר", ico:"🎭"},
+  {key:"series", label:"סדרות", ico:"📺"},
+  {key:"drama", label:"דרמה", ico:"🎬"},
+  {key:"comedy", label:"קומדיה", ico:"😂"},
+  {key:"action", label:"אקשן והרפתקאות", ico:"💥"},
+  {key:"scifi", label:"מדע בדיוני ופנטזיה", ico:"🚀"},
+  {key:"heroes", label:"גיבורי על", ico:"🦸"},
+  {key:"games", label:"משחקי וידאו", ico:"🎮"}
+];
+const GENS = [
+  {key:"kids", label:"ילדים", sub:"עד 12", ico:"🧸"},
+  {key:"teens", label:"נוער", sub:"13–19", ico:"🛹"},
+  {key:"young", label:"צעירים", sub:"20–40", ico:"💿"},
+  {key:"adults", label:"מבוגרים", sub:"40+", ico:"📻"}
+];
+const STORE = "score_game_v3";
+const WIN_STEPS = 5;
+
+function detectCountry(){
+  try{
+    for(const l of (navigator.languages || [navigator.language||""])){
+      const [lang, reg=""] = l.split("-");
+      if(reg.toUpperCase()==="IL" || lang==="he" || lang==="iw") return "IL";
+    }
+  }catch(e){}
+  return "global";
+}
+
+let S = {
+  songs: DEFAULT_SONGS.map(s=>({...s})),
+  nameA:"האדומה", nameB:"הכחולה",
+  roundsToWin:3, filter:"all", country:detectCountry(),
+  voice:true, djMode:"rotate", djTurn:"A", gens:[], cats:[],
+  pos:0, roundsA:0, roundsB:0, deck:[], played:0, deletedDefaults:[]
+};
+let cur=null, hidden=false, given=new Set(), history=[];
+
+function load(){ try{ const raw=localStorage.getItem(STORE); if(raw) Object.assign(S, JSON.parse(raw)); }catch(e){} }
+function save(){ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} }
+const $ = id => document.getElementById(id);
+const esc = s => String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const teamName = t => t==="A" ? S.nameA : S.nameB;
+const le = n => "ל" + (n.startsWith("ה") ? n.slice(1) : n);   // ל + האדומה = לאדומה
+
+/* ---------- song pool & deck ---------- */
+function pool(){
+  return S.songs.filter(s => (!S.cats.length || S.cats.length===CATS.length || !s.cats || !s.cats.length || s.cats.some(c=>S.cats.includes(c))) &&
+    (!s.region || s.region===S.country) &&
+    (!s.gens || !s.gens.length || !S.gens.length || s.gens.some(g=>S.gens.includes(g))));
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+// fair but random: every "block" holds one song per chosen generation, in random order
+function newDeck(){
+  const songs = shuffle(pool().slice());
+  const gens = S.gens.length ? S.gens.slice() : GENS.map(g=>g.key);
+  const used = new Set(), deck = [];
+  while(true){
+    const block = [];
+    for(const g of shuffle(gens.slice())){
+      const s = songs.find(x=>!used.has(x.id) && (!x.gens || !x.gens.length || x.gens.includes(g)));
+      if(s){ used.add(s.id); block.push(s.id); }
+    }
+    if(!block.length) break;
+    deck.push(...shuffle(block));
+  }
+  songs.forEach(s=>{ if(!used.has(s.id)) deck.push(s.id); });
+  S.deck = deck; S.played = 0;
+}
+function drawSong(){
+  const ids = pool().map(s=>s.id);
+  S.deck = S.deck.filter(id=>ids.includes(id));
+  if(!S.deck.length) newDeck();
+  showSong(S.deck.shift());
+}
+function showSong(id){
+  S.deck = S.deck.filter(x=>x!==id);
+  if(cur) S.djTurn = S.djTurn==="A" ? "B" : "A";
+  S.played++;
+  cur = S.songs.find(s=>s.id===id) || null;
+  hidden=false; given=new Set();
+  save(); renderAll();
+}
+function routeFromHash(){
+  const m = location.hash.match(/^#c-(\w+)$/);
+  if(m && S.songs.find(s=>s.id===m[1])){ showSong(m[1]); return true; }
+  return false;
+}
+window.addEventListener("hashchange", routeFromHash);
+
+/* ---------- rendering ---------- */
+function bottleSVG(){
+  return `<svg class="bottle" id="bottle" viewBox="0 0 26 50"><rect x="9" y="1" width="8" height="5" rx="1.5" fill="#ffd23f"/>
+  <path d="M9 6h8v8c0 2 6 5 6 10v22a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V24c0-5 6-8 6-10z" fill="#9be7ff" stroke="#fff7e8" stroke-width="1.5"/>
+  <rect x="5" y="26" width="16" height="11" rx="2" fill="#ffd23f"/></svg>`;
+}
+function renderBoard(bump){
+  let h = `<div class="goal left"></div>`;
+  for(let i=-4;i<=4;i++){
+    const cls = "cell"+(i===0?" mid":"")+(i>0&&i<=S.pos?" towardA":"")+(i<0&&i>=S.pos?" towardB":"");
+    h += `<div class="${cls}">${i===Math.max(-4,Math.min(4,S.pos))?bottleSVG():""}</div>`;
+  }
+  $("board").innerHTML = h + `<div class="goal right"></div>`;
+  if(bump && $("bottle")) $("bottle").classList.add("bump");
+}
+function renderTeams(){
+  const dots = n => `<span class="dots">${Array.from({length:S.roundsToWin},(_,i)=>`<span class="dot ${i<n?'on':''}"></span>`).join("")}</span>`;
+  $("awardA").innerHTML = `+ צעד ${esc(le(S.nameA))}<small>הם זיהו ראשונים</small>${dots(S.roundsA)}`;
+  $("awardB").innerHTML = `+ צעד ${esc(le(S.nameB))}<small>הם זיהו ראשונים</small>${dots(S.roundsB)}`;
+}
+function renderDj(){
+  const el = $("djBanner");
+  if(S.djMode==="fixed"){ el.className="dj"; el.innerHTML = "🎧 הדיג'יי מנגן, כולם מנחשים"; return; }
+  const dj = S.djTurn, opp = dj==="A" ? "B" : "A";
+  el.className = "dj team-"+dj;
+  el.innerHTML = `<span class="djmain">🎧 הדיג'יי מ<b>${esc(teamName(dj))}</b></span><span class="chip c${opp}">בתיקו: צעד ${esc(le(teamName(opp)))}</span>`;
+}
+function renderCard(){
+  $("card").classList.toggle("hidden", hidden);
+  if(!cur){ $("aSrc").textContent="אין שירים שמתאימים לבחירה"; return; }
+  $("aType").textContent = cur.type || "";
+  $("aSrc").innerHTML = cur.source ? esc(cur.source) : '<span class="warn">חסרה תשובה</span>';
+  $("aEn").textContent = cur.sourceEn && cur.sourceEn!==cur.source ? cur.sourceEn : "";
+  $("aSong").textContent = "♪ " + cur.title;
+  $("aArtist").textContent = cur.artist || "";
+  const q = encodeURIComponent((cur.title+" "+(cur.artist||"")).trim());
+  const isYT = cur.link && /^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//.test(cur.link);
+  const isSp = cur.link && /^https:\/\/open\.spotify\.com\//.test(cur.link);
+  $("playLink").href = isYT || isSp ? cur.link : "https://open.spotify.com/search/"+q;
+  $("playLink").classList.toggle("yt", !!isYT);
+  $("playLink").textContent = isYT ? "▶ נגנו ביוטיוב" : "▶ נגנו בספוטיפיי";
+  $("hintCnt").textContent = given.size ? `${given.size} נאמרו` : "בחרו מה לתת";
+}
+function renderFacts(){
+  $("facts").innerHTML = FACTS.map(f=>{
+    const v = cur && cur[f.key];
+    const g = given.has(f.key);
+    return `<button class="fact ${g?'given':''}" data-k="${f.key}"><span class="k">${f.label}</span>
+      <span class="v">${v?esc(v):'<span class="warn">חסר</span>'}</span><span class="st">${g?'✓ נאמר':'לתת'}</span></button>`;
+  }).join("");
+}
+function renderAll(){
+  renderDj(); renderCard(); renderBoard(); renderTeams();
+  $("btnVoice").textContent = S.voice ? "🔊" : "🔇";
+}
+
+/* ---------- announcer ---------- */
+let actx=null;
+function fanfare(big){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const t0 = actx.currentTime + .02;
+    const tone = (f, t, d, type="sawtooth", v=.12)=>{
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type=type; o.frequency.value=f; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.02); g.gain.exponentialRampToValueAtTime(.001,t+d);
+      o.start(t); o.stop(t+d+.05);
+    };
+    const drum = t=>{ const o=actx.createOscillator(), g=actx.createGain(); o.type="sine";
+      o.frequency.setValueAtTime(160,t); o.frequency.exponentialRampToValueAtTime(40,t+.25);
+      o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(.5,t); g.gain.exponentialRampToValueAtTime(.001,t+.3); o.start(t); o.stop(t+.35); };
+    drum(t0); drum(t0+.16);
+    const notes = big ? [392,392,392,523,659,784] : [392,523,659];
+    notes.forEach((f,i)=>tone(f, t0+.3+i*.12, i===notes.length-1?.7:.18));
+    tone(notes[notes.length-1]/2, t0+.3+(notes.length-1)*.12, .7, "triangle", .1);
+  }catch(e){}
+}
+let heVoice=null;
+function pickVoice(){ try{ heVoice = speechSynthesis.getVoices().find(v=>/^he|^iw/i.test(v.lang)) || null; }catch(e){} }
+try{ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }catch(e){}
+function announce(text, big){
+  if(!S.voice) return;
+  fanfare(big);
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "he-IL"; if(heVoice) u.voice = heVoice;
+    u.rate = .85; u.pitch = .6; u.volume = 1;
+    setTimeout(()=>speechSynthesis.speak(u), big ? 950 : 650);
+  }catch(e){}
+}
+$("btnVoice").onclick = ()=>{ S.voice=!S.voice; save(); renderAll(); if(S.voice) announce("הקריין כאן!"); };
+
+/* ---------- scoring ---------- */
+/* the announcer reacts to how the game is going */
+const LINES = {
+  streak2:   ["שתיים ברצף!", "הם התחממו!"],
+  streak3:   ["וואו, איזה רצף!", "שלוש ברצף! מישהו יעצור אותם?"],
+  streak4:   ["אי אפשר לעצור אותם!", "רצף מטורף!"],
+  comeback:  ["איזה מהפך!", "מהפך! הם עוברים להוביל!"],
+  equalize:  ["ושוב תיקו! הם חוזרים למשחק!"],
+  matchpoint:["עוד צעד אחד לניצחון!"],
+  winComeback:["אחרי מהפך מטורף!"]
+};
+const pick = k => { const a=LINES[k]; return a[Math.floor(Math.random()*a.length)]; };
+const lead = p => p>0 ? "A" : p<0 ? "B" : null;
+function resetRoundStats(){ S.streakTeam=null; S.streak=0; S.maxBehind={A:0,B:0}; }
+let toastTimer=null;
+function toast(text){
+  const el=$("toast"); el.textContent=text; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"), 2800);
+}
+
+function award(side){
+  if(!cur) return;
+  if(!S.maxBehind) resetRoundStats();
+  history.push(JSON.parse(JSON.stringify({pos:S.pos, roundsA:S.roundsA, roundsB:S.roundsB, streakTeam:S.streakTeam, streak:S.streak, maxBehind:S.maxBehind})));
+  const prev = S.pos;
+  S.pos += side==="A" ? 1 : -1;
+  S.streak = S.streakTeam===side ? S.streak+1 : 1; S.streakTeam = side;
+  const trailedBy = S.maxBehind[side];
+  // remember the deepest hole each team was in this round
+  const def = t => t==="A" ? Math.max(0,-S.pos) : Math.max(0,S.pos);
+  S.maxBehind.A = Math.max(S.maxBehind.A, def("A")); S.maxBehind.B = Math.max(S.maxBehind.B, def("B"));
+  renderBoard(true); save();
+
+  if(Math.abs(S.pos) >= WIN_STEPS){
+    const w = side, wasComeback = trailedBy >= 2;
+    if(w==="A") S.roundsA++; else S.roundsB++;
+    S.pos = 0; resetRoundStats(); save();
+    setTimeout(()=>showWin(w, wasComeback), 450);
+    return;
+  }
+  let comment = null, big = false;
+  if(lead(S.pos)===side && lead(prev)!==side && trailedBy>=2){ comment=pick("comeback"); big=true; }
+  else if(S.pos===0 && trailedBy>=2){ comment=pick("equalize"); }
+  else if(S.streak>=4){ comment=pick("streak4"); big=true; }
+  else if(S.streak===3){ comment=pick("streak3"); big=true; }
+  else if(S.streak===2){ comment=pick("streak2"); }
+  if(Math.abs(S.pos)===WIN_STEPS-1 && lead(S.pos)===side) comment = (comment? comment+" " : "") + pick("matchpoint");
+  const line = `נקודה לקבוצה ${teamName(side)}!`;
+  announce(comment ? `${line} ${comment}` : line, big);
+  if(comment) toast("🎙️ " + comment);
+}
+function showWin(w, wasComeback){
+  const n = w==="A" ? S.roundsA : S.roundsB, match = n >= S.roundsToWin;
+  $("winTitle").textContent = match ? `הקבוצה ${teamName(w)} ניצחה במשחק!` : `הקבוצה ${teamName(w)} לוקחת את הסיבוב!`;
+  const extra = wasComeback ? pick("winComeback") : "";
+  $("winText").textContent = (extra ? "🎙️ " + extra + "  ·  " : "") + `סיבובים: ${S.nameA} ${S.roundsA} · ${S.nameB} ${S.roundsB}`;
+  announce($("winTitle").textContent + (extra ? " " + extra : ""), true);
+  $("winBtn").textContent = match ? "משחק חדש" : "לסיבוב הבא";
+  $("winBtn").onclick = ()=>{ $("winOverlay").classList.remove("show"); if(match) openStart(); else { renderAll(); drawSong(); } };
+  $("winOverlay").classList.add("show"); renderAll(); confetti(w);
+}
+function confetti(w){
+  const cols = w==="A" ? ["#ff5d73","#ffd23f","#fff7e8"] : ["#3a86ff","#ffd23f","#fff7e8"];
+  for(let i=0;i<60;i++){ const d=document.createElement("div"); d.className="confetti";
+    d.style.left=Math.random()*100+"vw"; d.style.background=cols[i%3];
+    d.style.animationDuration=(1.6+Math.random()*1.6)+"s"; d.style.animationDelay=(Math.random()*.4)+"s";
+    document.body.appendChild(d); setTimeout(()=>d.remove(),3800); }
+}
+
+/* ---------- controls ---------- */
+const show = id => $(id).classList.add("show"), hide = id => $(id).classList.remove("show");
+function segSet(id,val){ document.querySelectorAll("#"+id+" button").forEach(b=>b.classList.toggle("on", b.dataset.v==String(val))); }
+function segGet(id){ const b=document.querySelector("#"+id+" button.on"); return b ? b.dataset.v : null; }
+function genButtons(id, sel){ $(id).innerHTML = GENS.map(g=>`<button data-v="${g.key}" class="${sel.includes(g.key)?'on':''}">${id==="startGens"?`<span class="ico" data-art="gen-${g.key}">${g.ico}</span>`:""}${g.label}<small>${g.sub}</small></button>`).join(""); }
+function multiGet(id){ return [...document.querySelectorAll("#"+id+" button.on")].map(b=>b.dataset.v); }
+["segRounds","segCountry","startDj"].forEach(id=>$(id).onclick=e=>{ const b=e.target.closest("button"); if(b) segSet(id,b.dataset.v); });
+// fixed DJ: banner has no team color
+["startGens","eGens"].forEach(id=>$(id).onclick=e=>{ const b=e.target.closest("button"); if(b){ b.classList.toggle("on"); $("startErr").textContent=""; } });
+
+$("card").onclick = ()=>{ hidden=!hidden; renderCard(); };
+$("btnHints").onclick = ()=>{ renderFacts(); show("hintsOverlay"); };
+$("facts").onclick = e=>{ const b=e.target.closest(".fact"); if(!b) return; const k=b.dataset.k; given.has(k)?given.delete(k):given.add(k); renderFacts(); renderCard(); };
+$("closeHints").onclick = ()=>hide("hintsOverlay");
+$("hintsOverlay").onclick = e=>{ if(e.target.id==="hintsOverlay") hide("hintsOverlay"); };
+$("btnNext").onclick = ()=>drawSong();
+$("awardA").onclick = ()=>award("A");
+$("awardB").onclick = ()=>award("B");
+$("btnUndo").onclick = ()=>{ const h=history.pop(); if(!h) return; Object.assign(S,h); save(); renderAll(); toast("↶ הצעד האחרון בוטל"); };
+$("btnRules").onclick = ()=>show("rulesOverlay");
+$("closeRules").onclick = ()=>hide("rulesOverlay");
+
+/* genres */
+function catButtons(id, sel){ $(id).innerHTML = CATS.map(c=>`<button data-v="${c.key}" class="${sel.includes(c.key)?'on':''}">${id==="catsList"?`<span class="ico sm" data-art="cat-${c.key}">${c.ico}</span>`:""}${c.label}</button>`).join(""); }
+function catsSummary(){
+  const n = S.cats.length;
+  $("catsSummary").textContent = (!n || n===CATS.length) ? "הכול" : n<=2 ? S.cats.map(k=>CATS.find(c=>c.key===k).label).join(", ") : `${n} נבחרו`;
+}
+$("startCats").onclick = ()=>{ catButtons("catsList", S.cats.length ? S.cats : CATS.map(c=>c.key)); $("catsErr").textContent=""; show("catsOverlay"); };
+$("catsList").onclick = e=>{ const b=e.target.closest("button"); if(b){ b.classList.toggle("on"); $("catsErr").textContent=""; } };
+$("catsAll").onclick = ()=>catButtons("catsList", CATS.map(c=>c.key));
+$("catsNone").onclick = ()=>catButtons("catsList", []);
+$("catsSave").onclick = ()=>{
+  const sel = multiGet("catsList");
+  if(!sel.length){ $("catsErr").textContent = "בחרו לפחות ז'אנר אחד"; return; }
+  S.cats = sel.length===CATS.length ? [] : sel; save(); catsSummary(); hide("catsOverlay");
+};
+$("catsOverlay").onclick = e=>{ if(e.target.id==="catsOverlay") hide("catsOverlay"); };
+$("eCats").onclick = e=>{ const b=e.target.closest("button"); if(b) b.classList.toggle("on"); };
+
+/* start screen: every new game */
+function openStart(){
+  genButtons("startGens", S.gens);
+  segSet("startDj", S.djMode); catsSummary();
+  $("startErr").textContent = "";
+  show("startOverlay");
+}
+$("startGo").onclick = ()=>{
+  const g = multiGet("startGens");
+  if(!g.length){ $("startErr").textContent = "בחרו לפחות דור אחד"; return; }
+  S.gens = g; S.djMode = segGet("startDj")||"rotate";
+  S.pos=0; S.roundsA=0; S.roundsB=0; resetRoundStats(); S.djTurn = Math.random()<.5 ? "A" : "B"; history=[]; cur=null;
+  newDeck(); hide("startOverlay");
+  if(!S.deck.length){ show("startOverlay"); $("startErr").textContent = "אין שירים שמתאימים לבחירה. נסו להוסיף ז'אנרים או דורות"; return; }
+  drawSong();
+};
+
+/* settings */
+$("btnSettings").onclick = ()=>{
+  $("inA").value=S.nameA; $("inB").value=S.nameB;
+  segSet("segRounds",S.roundsToWin); segSet("segCountry",S.country);
+  show("setOverlay");
+};
+$("setSave").onclick = ()=>{
+  S.nameA = $("inA").value.trim()||"האדומה"; S.nameB = $("inB").value.trim()||"הכחולה";
+  S.roundsToWin = +segGet("segRounds")||3;
+  const c = segGet("segCountry")||"global";
+  const changed = c!==S.country;
+  S.country=c; save(); hide("setOverlay");
+  if(changed){ newDeck(); drawSong(); } else renderAll();
+};
+$("newGame").onclick = ()=>{ hide("setOverlay"); openStart(); };
+
+/* songs editor */
+let editingId=null;
+const F = ["Title","Artist","Source","SourceEn","Type","Year","Genre","Star","Director","Plot","Link"];
+const fkey = f => f[0].toLowerCase()+f.slice(1);
+function renderSongList(){
+  $("songList").innerHTML = S.songs.map(s=>`<div class="songitem"><div class="t">${s.check?'⚠️ ':''}${s.source?esc(s.source):'<span class="warn">חסרה תשובה</span>'}<small>${s.sourceEn&&s.sourceEn!==s.source?esc(s.sourceEn)+" · ":""}${esc(s.title)} · ${esc(s.year||"?")}</small></div><button data-id="${s.id}">עריכה</button></div>`).join("");
+}
+$("btnSongs").onclick = ()=>{ renderSongList(); show("songsOverlay"); };
+$("closeSongs").onclick = ()=>hide("songsOverlay");
+$("songList").onclick = e=>{ const id=e.target.dataset.id; if(id) openEdit(id); };
+$("addSong").onclick = ()=>openEdit(null);
+function openEdit(id){
+  editingId = id; const s = id ? S.songs.find(x=>x.id===id) : {type:"סרט"};
+  $("editTitle").textContent = id ? "עריכת שיר" : "שיר חדש";
+  F.forEach(f=>$("e"+f).value = s[fkey(f)]||"");
+  genButtons("eGens", s.gens || GENS.map(g=>g.key));
+  catButtons("eCats", s.cats || []);
+  $("eDelete").style.display = id ? "" : "none";
+  show("editOverlay");
+}
+$("eCancel").onclick = ()=>hide("editOverlay");
+$("eSave").onclick = ()=>{
+  const o={edited:true}; F.forEach(f=>o[fkey(f)] = $("e"+f).value.trim());
+  if(!o.title && !o.source) return;
+  o.gens = multiGet("eGens"); o.cats = multiGet("eCats");
+  if(editingId) Object.assign(S.songs.find(x=>x.id===editingId), o);
+  else { o.id = "u"+Date.now(); S.songs.push(o); S.deck.splice(Math.floor(Math.random()*(S.deck.length+1)),0,o.id); }
+  save(); renderSongList(); renderCard(); hide("editOverlay");
+};
+$("eDelete").onclick = ()=>{
+  if(DEFAULT_SONGS.some(d=>d.id===editingId)) S.deletedDefaults = (S.deletedDefaults||[]).concat(editingId);
+  S.songs = S.songs.filter(x=>x.id!==editingId); S.deck = S.deck.filter(x=>x!==editingId);
+  save(); renderSongList(); hide("editOverlay");
+  if(cur && cur.id===editingId) drawSong();
+};
+
+/* ---------- init ---------- */
+load();
+DEFAULT_SONGS.forEach(d=>{
+  const s = S.songs.find(x=>x.id===d.id);
+  if(s){ if(!s.edited) Object.assign(s, d); else for(const k in d) if(s[k]===undefined) s[k]=d[k]; }
+  else if(!(S.deletedDefaults||[]).includes(d.id)) S.songs.push({...d});
+});
+if(location.hash.startsWith("#c-") && S.gens.length){ renderAll(); routeFromHash(); }
+else openStart();
+</script>
+</body>
+</html>
