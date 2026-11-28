@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>SCORE!</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SCORE!">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#1b1640">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&family=Secular+One&display=swap" rel="stylesheet">
 <style>
@@ -257,6 +264,7 @@
     <li>תיקו? הצעד הולך לקבוצה שהדיג'יי <b>לא</b> ממנה.</li>
   </ol>
   <button class="next" id="closeRules">הבנו!</button>
+  <p class="center" style="font-size:12px;margin:10px 0 0"><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--muted)">מדיניות פרטיות</a></p>
 </div></div>
 
 <!-- settings -->
@@ -934,6 +942,8 @@ DEFAULT_SONGS.forEach(d=>{
   if(s){ if(!s.edited) Object.assign(s, d); else for(const k in d) if(s[k]===undefined) s[k]=d[k]; }
   else if(!(S.deletedDefaults||[]).includes(d.id)) S.songs.push({...d});
 });
+// offline support (needed for the Android app); ignored where not allowed
+try{ if("serviceWorker" in navigator && location.protocol==="https:" && location.hostname.endsWith("github.io")) navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
 if(location.hash.startsWith("#c-") && S.gens.length){ renderAll(); routeFromHash(); }
 else openStart();
 </script>
