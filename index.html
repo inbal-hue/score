@@ -171,6 +171,9 @@
   .ytframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .ytext{flex:1;width:auto !important;margin:0 !important;display:flex;align-items:center;justify-content:center;text-decoration:none}
   #ytClose{flex:2;width:auto;margin:0}
+  .scanbox{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#000}
+  .scanbox video{width:100%;height:100%;object-fit:cover}
+  .scanframe{position:absolute;inset:18%;border:4px solid var(--y);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
   .prev{flex:none;background:transparent;border:2px solid var(--line);border-radius:14px;padding:0 12px;color:var(--muted);font-weight:700;font-size:14px}
   /* splash */
   .splash{position:fixed;inset:0;z-index:40;background:radial-gradient(circle at 50% 40%,#3a2d86 0,var(--bg) 65%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;cursor:pointer;transition:opacity .45s, transform .45s}
@@ -198,6 +201,7 @@
       <button class="iconbtn" id="btnRules" aria-label="חוקים">?</button>
       <button class="iconbtn" id="btnVoice" aria-label="קריין">🔊</button>
       <button class="iconbtn" id="btnSongs" aria-label="שירים">♫</button>
+      <button class="iconbtn" id="btnScan" aria-label="סריקת קלף">📷</button>
     </div>
     <div class="logo">SCORE!</div>
   </header>
@@ -277,6 +281,14 @@
     <button class="next" id="ytClose">סגירה וחזרה למשחק</button>
   </div>
   <p class="note center" style="margin:8px 0 0">בסגירה המוזיקה נעצרת</p>
+</div></div>
+
+<!-- card scanner -->
+<div class="overlay sheet" id="scanOverlay"><div class="modal ytmodal">
+  <div class="ythead"><b>📷 סריקת קלף</b><span class="note">כוונו את המצלמה לקוד</span></div>
+  <div class="scanbox"><video id="scanVideo" playsinline muted></video><div class="scanframe"></div></div>
+  <p class="note center" id="scanMsg" style="margin:8px 0">מחפש קוד...</p>
+  <button class="next" id="scanClose" style="width:100%">ביטול</button>
 </div></div>
 
 <!-- hints sheet -->
@@ -962,6 +974,65 @@ $("playLink").addEventListener("click", e=>{
   if(id){ e.preventDefault(); openYT(id); }
 });
 $("ytClose").onclick = closeYT;
+
+/* ---------- card scanner: QR on a printed card -> that song in SCORE! ---------- */
+let scanStream=null, scanTimer=null, scanDetector=null;
+function cardIdFrom(text){
+  const m = String(text).match(/#c-(\w+)/) || String(text).match(/^(\w+)$/);
+  return m && S.songs.find(s=>s.id===m[1]) ? m[1] : null;
+}
+function loadJsQR(){
+  return new Promise((ok,bad)=>{
+    if(window.jsQR) return ok();
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"; s.onload=ok; s.onerror=bad;
+    document.head.appendChild(s);
+  });
+}
+async function openScan(){
+  $("scanMsg").textContent="מחפש קוד...";
+  show("scanOverlay");
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+  }catch(e){ $("scanMsg").textContent="אין גישה למצלמה. אפשר לאשר מצלמה בהגדרות הדפדפן."; return; }
+  const v=$("scanVideo"); v.srcObject=scanStream; await v.play().catch(()=>{});
+  if("BarcodeDetector" in window){
+    try{ scanDetector = new BarcodeDetector({formats:["qr_code"]}); }catch(e){ scanDetector=null; }
+  }
+  if(!scanDetector){ try{ await loadJsQR(); }catch(e){ $("scanMsg").textContent="הסורק צריך חיבור לאינטרנט"; return; } }
+  const c=document.createElement("canvas"), g=c.getContext("2d",{willReadFrequently:true});
+  const tick = async ()=>{
+    if(!scanStream) return;
+    let text=null;
+    if(v.videoWidth){
+      if(scanDetector){ const r=await scanDetector.detect(v).catch(()=>[]); if(r[0]) text=r[0].rawValue; }
+      else { c.width=v.videoWidth; c.height=v.videoHeight; g.drawImage(v,0,0); const r=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height); if(r) text=r.data; }
+    }
+    if(text){
+      const id=cardIdFrom(text);
+      if(id){ closeScan(); onCardScanned(id); return; }
+      $("scanMsg").textContent="זה לא קלף של SCORE!";
+    }
+    scanTimer=setTimeout(tick,180);
+  };
+  tick();
+}
+function closeScan(){
+  clearTimeout(scanTimer); scanTimer=null;
+  if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; }
+  $("scanVideo").srcObject=null; hide("scanOverlay");
+}
+function onCardScanned(id){
+  showSong(id);
+  const yid = cur && ytId(cur.link);
+  if(yid){ openYT(yid); return; }
+  if(cur && /open\.spotify\.com/.test(cur.link)){
+    const w = window.open(cur.link, "_blank");
+    if(!w) toast("לחצו ▶ כדי לנגן");
+  }
+}
+$("btnScan").onclick = openScan;
+$("scanClose").onclick = closeScan;
 $("ytExternal").addEventListener("click", ()=>setTimeout(closeYT, 300));
 $("btnPrev").onclick = ()=>{
   const id = songHist.pop();
