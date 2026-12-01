@@ -1,8 +1,8 @@
 // SCORE! service worker
 // Network first, so every update you push to GitHub reaches players right away.
 // When there is no connection, the last saved copy opens instead of an error.
-const CACHE = "score-v2";
-const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./privacy.html", "./terms.html"];
+const CACHE = "score-v3";
+const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./privacy.html", "./terms.html"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
