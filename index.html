@@ -180,6 +180,9 @@
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .confetti{position:fixed;top:-20px;width:10px;height:16px;z-index:30;animation:fall linear forwards}
   @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  .qa{display:flex;gap:6px}
+  .qa button{flex:1;border-radius:12px;padding:8px 4px;font-weight:800;font-size:12.5px;background:rgba(22,13,64,.6);color:#fff;border:2px solid rgba(255,255,255,.18)}
+  .qa button.on{background:#ffd23f;color:#2a1d6b;border-color:#ffd23f}
   .ytmodal{padding:14px 14px 16px}
   .ytmin{width:100%;margin:10px 0 0}
   .ydock{display:none}
@@ -267,6 +270,9 @@
   </div></div>
 
   <a class="play" id="playLink" href="#" target="_blank" rel="noopener">▶ נגנו בספוטיפיי</a>
+  <div class="qa" id="qaBar">
+    <button data-q="ok">👍 תקין</button><button data-q="wrong">🎵 לא השיר הנכון</button><button data-q="noplay">🚫 לא מתנגן</button>
+  </div>
 
   <div class="row">
     <button class="hintbtn" id="btnHints">💡 רמזים<span class="cnt" id="hintCnt"></span></button>
@@ -378,6 +384,10 @@
   <div class="field"><label>שירים מקומיים</label>
     <div class="seg" id="segCountry"><button data-v="IL">ישראל 🇮🇱</button><button data-v="global">רק בינלאומי 🌍</button></div>
     <small class="note">נבחר אוטומטית לפי שפת הטלפון</small></div>
+  <div class="field"><label>מצב בדיקת שירים</label>
+    <div class="seg" id="segQA"><button data-v="off">כבוי</button><button data-v="on">פעיל</button></div>
+    <small class="note" id="qaInfo">כפתורים מתחת לשיר לסימון תקין / תקול</small>
+    <div class="row" id="qaTools" style="margin-top:8px"><button class="ghost" id="qaCopy" style="flex:2;margin:0">📋 העתקת הסימונים</button><button class="ghost" id="qaReset" style="flex:1;margin:0">איפוס</button></div></div>
   <button class="next" id="setSave">שמירה</button>
   <button class="ghost" id="newGame">משחק חדש</button>
 </div></div>
@@ -589,6 +599,7 @@ function renderCard(){
   $("playLink").textContent = yid ? "▶ נגנו ביוטיוב" : "▶ נגנו בספוטיפיי";
   $("playLink").dataset.yt = yid || "";
   $("hintCnt").textContent = given.size ? `${given.size} נאמרו` : "בחרו מה לתת";
+  qaDraw();
 }
 function renderFacts(){
   $("facts").innerHTML = FACTS.map(f=>{
@@ -716,7 +727,7 @@ function segSet(id,val){ document.querySelectorAll("#"+id+" button").forEach(b=>
 function segGet(id){ const b=document.querySelector("#"+id+" button.on"); return b ? b.dataset.v : null; }
 function genButtons(id, sel){ $(id).innerHTML = GENS.map(g=>`<button data-v="${g.key}" class="${sel.includes(g.key)?'on':''}">${id==="startGens"&&g.art?`<span class="gtx">${g.label}<small>${g.sub}</small></span><img class="art a-${g.key}" src="${g.art}" alt="">`:`${g.label}<small>${g.sub}</small>`}</button>`).join(""); }
 function multiGet(id){ return [...document.querySelectorAll("#"+id+" button.on")].map(b=>b.dataset.v); }
-["segRounds","segCountry","startDj"].forEach(id=>$(id).onclick=e=>{ const b=e.target.closest("button"); if(b) segSet(id,b.dataset.v); });
+["segRounds","segCountry","startDj","segQA"].forEach(id=>$(id).onclick=e=>{ const b=e.target.closest("button"); if(b) segSet(id,b.dataset.v); });
 // fixed DJ: banner has no team color
 ["startGens","eGens"].forEach(id=>$(id).onclick=e=>{ const b=e.target.closest("button"); if(b){ b.classList.toggle("on"); $("startErr").textContent=""; } });
 
@@ -874,8 +885,8 @@ $("startGo").onclick = ()=>{
 /* settings */
 $("btnSettings").onclick = ()=>{
   $("inA").value=S.nameA; $("inB").value=S.nameB;
-  segSet("segRounds",S.roundsToWin); segSet("segCountry",S.country);
-  show("setOverlay");
+  segSet("segRounds",S.roundsToWin); segSet("segCountry",S.country); segSet("segQA",S.qa?"on":"off");
+  qaInfo(); show("setOverlay");
 };
 $("setSave").onclick = ()=>{
   S.nameA = $("inA").value.trim()||"האדומה"; S.nameB = $("inB").value.trim()||"הכחולה";
@@ -883,10 +894,39 @@ $("setSave").onclick = ()=>{
   const c = segGet("segCountry")||"global";
   const changed = c!==S.country;
   if(c!==S.country) S.countryManual = true;
-  S.country=c; save(); hide("setOverlay");
+  S.qa = segGet("segQA")==="on";
+  S.country=c; save(); hide("setOverlay"); qaDraw();
   if(changed){ newDeck(); drawSong(); } else renderAll();
 };
 $("newGame").onclick = ()=>{ hide("setOverlay"); openStart(); };
+
+
+/* song check mode: mark each song fast, then copy the list and paste it to Claude to update the sheet */
+const QA_LABEL={ok:"👍 תקין",wrong:"🎵 לא השיר הנכון",noplay:"🚫 לא מתנגן"};
+function qaDraw(){
+  const bar=$("qaBar"); if(!bar) return;
+  bar.style.display = S.qa && cur ? "" : "none";
+  const m = (S.qaMarks||{})[cur&&cur.id];
+  bar.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.q===m));
+}
+function qaInfo(){
+  const n=Object.keys(S.qaMarks||{}).length, bad=Object.values(S.qaMarks||{}).filter(v=>v!=="ok").length;
+  $("qaInfo").textContent = n ? `סומנו ${n} שירים, מתוכם ${bad} תקולים` : "כפתורים מתחת לשיר לסימון תקין / תקול";
+}
+$("qaBar").onclick=e=>{
+  const b=e.target.closest("button"); if(!b||!cur) return;
+  S.qaMarks=S.qaMarks||{};
+  if(S.qaMarks[cur.id]===b.dataset.q) delete S.qaMarks[cur.id]; else S.qaMarks[cur.id]=b.dataset.q;
+  save(); qaDraw();
+  if(S.qaMarks[cur.id]) toast(QA_LABEL[b.dataset.q]+" · נשמר");
+};
+$("qaCopy").onclick=()=>{
+  const m=S.qaMarks||{}, by=k=>Object.keys(m).filter(id=>m[id]===k).join(" ");
+  const txt=`SCORE בדיקה\nתקין: ${by("ok")}\nשיר לא נכון: ${by("wrong")}\nלא מתנגן: ${by("noplay")}`;
+  const done=()=>toast("הועתק – הדביקי לקלוד");
+  if(navigator.clipboard) navigator.clipboard.writeText(txt).then(done,()=>prompt("העתיקי:",txt)); else prompt("העתיקי:",txt);
+};
+$("qaReset").onclick=()=>{ if(confirm("למחוק את כל הסימונים?")){ S.qaMarks={}; save(); qaInfo(); qaDraw(); } };
 
 /* songs editor */
 let editingId=null;
