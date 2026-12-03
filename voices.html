@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SCORE! – בחירת קריינים</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#423295;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+  main{max-width:720px;margin:0 auto;padding:18px 14px 120px}
+  h1{margin:0 0 4px;font-size:26px}
+  p{margin:4px 0 12px;color:#ddd6ff;font-size:14px;line-height:1.5}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  textarea{width:100%;border-radius:12px;border:2px solid #8f7fe0;background:#2a1f63;color:#fff;font:inherit;font-size:16px;padding:10px;resize:vertical}
+  .tabs{display:flex;gap:6px;margin:10px 0}
+  .tabs button,.fx button{border:2px solid #8f7fe0;background:transparent;color:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-weight:700;font-size:14px}
+  .tabs button.on,.fx button.on{background:#5ee6a8;border-color:#5ee6a8;color:#1a1248}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+  .card{background:#2a1f63;border:2px solid #4d3ea8;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+  .card.pick{border-color:#5ee6a8;box-shadow:0 0 0 2px #5ee6a8}
+  .card.bad{opacity:.45}
+  .card b{font-size:16px}
+  .card small{color:#b9b2e0}
+  .card .row{display:flex;gap:6px}
+  .card button{flex:1;border:0;border-radius:10px;padding:9px 6px;font:inherit;font-weight:800;font-size:14px}
+  .play{background:#fff;color:#2a1d6b}
+  .sel{background:#4d3ea8;color:#fff}
+  .card.pick .sel{background:#5ee6a8;color:#1a1248}
+  .card input{width:100%;border-radius:8px;border:1px solid #8f7fe0;background:#1a1248;color:#fff;font:inherit;font-size:14px;padding:6px}
+  .card select{border-radius:8px;border:1px solid #8f7fe0;background:#1a1248;color:#fff;font:inherit;font-size:14px;padding:5px}
+  .foot{position:fixed;inset:auto 0 0 0;background:#1a1248;border-top:2px solid #5ee6a8;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:center}
+  .foot button{background:#ff9f43;color:#1a1248;border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:900;font-size:16px}
+  .msg{font-size:13px;color:#ddd6ff}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎙️ בחירת קריינים</h1>
+  <p>מקישים ▶ כדי לשמוע, ו"בחרי" כדי לסמן (עד 5). אפשר לתת לכל קריין שם ולהוסיף אפקט. בסוף לוחצים "העתקה" ושולחים לי את מה שהועתק.</p>
+  <textarea id="txt" rows="2">נקודה לאדומה! איזה מהפך! הם עוברים להוביל!</textarea>
+  <div class="tabs" id="tabs"><button data-g="all" class="on">כולם</button><button data-g="m">גברים</button><button data-g="f">נשים</button><button data-g="pick">הבחירות שלי</button></div>
+  <div class="grid" id="grid"></div>
+</main>
+<div class="foot"><span class="msg" id="msg">נבחרו 0 מתוך 5</span><button id="copy">העתקה</button></div>
+<script>
+const API = "https://score-voice.inbal-abor.workers.dev/";
+const LIST = [
+  ["Charon","m"],["Fenrir","m"],["Puck","m"],["Orus","m"],["Algenib","m"],["Algieba","m"],["Alnilam","m"],["Achird","m"],
+  ["Enceladus","m"],["Iapetus","m"],["Rasalgethi","m"],["Sadachbia","m"],["Sadaltager","m"],["Schedar","m"],["Umbriel","m"],["Zubenelgenubi","m"],
+  ["Kore","f"],["Leda","f"],["Aoede","f"],["Zephyr","f"],["Achernar","f"],["Autonoe","f"],["Callirrhoe","f"],["Despina","f"],
+  ["Erinome","f"],["Gacrux","f"],["Laomedeia","f"],["Pulcherrima","f"],["Sulafat","f"],["Vindemiatrix","f"]
+];
+const FX = {none:"רגיל", chip:"סנאי 🐿️", robot:"רובוט 🤖", slow:"איטי ודרמטי"};
+let picks = {};
+try{ picks = JSON.parse(localStorage.getItem("score_voice_picks")||"{}"); }catch(e){}
+const store = ()=>{ try{ localStorage.setItem("score_voice_picks", JSON.stringify(picks)); }catch(e){} };
+let filter = "all", cur = null, ctx = null;
+const cache = new Map();
+async function clip(v, t){
+  const k = v+"|"+t;
+  if(!cache.has(k)) cache.set(k, fetch(API+"?v="+v+"&t="+encodeURIComponent(t)).then(async r=>{ if(!r.ok) throw new Error(r.status+" "+(await r.text()).slice(0,160)); return r.arrayBuffer(); }));
+  try{ return await cache.get(k); }catch(e){ cache.delete(k); throw e; }
+}
+function stop(){ if(cur){ try{ cur.stop ? cur.stop() : cur.pause(); }catch(e){} cur=null; } }
+async function play(v, fx, btn){
+  stop();
+  const t = document.getElementById("txt").value.trim().slice(0,90) || "נקודה לאדומה!";
+  btn.textContent = "⏳";
+  try{
+    const buf = await clip(v, t);
+    if(fx==="robot"){
+      ctx = ctx || new (window.AudioContext||window.webkitAudioContext)(); await ctx.resume();
+      const ab = await ctx.decodeAudioData(buf.slice(0));
+      const s = ctx.createBufferSource(); s.buffer = ab;
+      const g = ctx.createGain(); g.gain.value = 0; const o = ctx.createOscillator(); o.frequency.value = 60;
+      o.connect(g.gain); s.connect(g); g.connect(ctx.destination); o.start(); s.start(); s.onended=()=>o.stop(); cur = s;
+    } else {
+      const a = new Audio(URL.createObjectURL(new Blob([buf],{type:"audio/mpeg"})));
+      if(fx==="chip"||fx==="slow"){ a.preservesPitch=false; a.webkitPreservesPitch=false; a.playbackRate = fx==="chip" ? 1.45 : .85; }
+      await a.play(); cur = a;
+    }
+    btn.textContent = "▶";
+  }catch(e){
+    btn.textContent = "✖"; const c = btn.closest(".card"); c.classList.add("bad");
+    let er = c.querySelector(".err"); if(!er){ er = document.createElement("small"); er.className="err"; er.style.cssText="direction:ltr;text-align:left;word-break:break-word;color:#ffb3c0"; c.appendChild(er); }
+    er.textContent = String(e && e.message || e);
+  }
+}
+function draw(){
+  const g = document.getElementById("grid");
+  const rows = LIST.filter(([v,s])=> filter==="all" || (filter==="pick" ? picks[v] : s===filter));
+  g.innerHTML = rows.map(([v,s])=>{
+    const p = picks[v];
+    return `<div class="card ${p?"pick":""}" data-v="${v}">
+      <b>${v}</b><small>${s==="m"?"גבר":"אישה"}</small>
+      <div class="row"><button class="play">▶</button><button class="sel">${p?"✓ נבחר":"בחרי"}</button></div>
+      <select class="fxs">${Object.entries(FX).map(([k,l])=>`<option value="${k}" ${p&&p.fx===k?"selected":""}>${l}</option>`).join("")}</select>
+      ${p?`<input class="nm" placeholder="שם במשחק (למשל: קריין קולנוע)" value="${(p.name||"").replace(/"/g,"&quot;")}">`:""}
+    </div>`;
+  }).join("");
+  g.querySelectorAll(".card").forEach(c=>{
+    const v = c.dataset.v, fxs = c.querySelector(".fxs");
+    c.querySelector(".play").onclick = e=>play(v, fxs.value, e.currentTarget);
+    fxs.onchange = ()=>{ if(picks[v]){ picks[v].fx = fxs.value; store(); } };
+    c.querySelector(".sel").onclick = ()=>{
+      if(picks[v]) delete picks[v];
+      else { if(Object.keys(picks).length>=5){ msg("כבר נבחרו 5. בטלי אחד קודם"); return; } picks[v] = {fx:fxs.value, name:""}; }
+      store(); draw();
+    };
+    const nm = c.querySelector(".nm"); if(nm) nm.oninput = ()=>{ picks[v].name = nm.value; store(); };
+  });
+  msg();
+}
+function msg(t){ document.getElementById("msg").textContent = t || `נבחרו ${Object.keys(picks).length} מתוך 5`; }
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{ filter=b.dataset.g; document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b)); draw(); });
+document.getElementById("copy").onclick = async ()=>{
+  const out = "SCORE קריינים:\n" + Object.entries(picks).map(([v,p])=>`${v} | ${FX[p.fx]||"רגיל"} | ${p.name||"-"}`).join("\n");
+  try{ await navigator.clipboard.writeText(out); msg("הועתק! הדביקי לי בצ'אט"); }catch(e){ prompt("העתיקי את הטקסט:", out); }
+};
+draw();
+</script>
+</body>
+</html>
