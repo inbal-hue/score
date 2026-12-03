@@ -860,7 +860,9 @@ function showWin(w, wasComeback){
   $("winTitle").textContent = match ? sayMatch(teamName(w)) : sayRound(teamName(w));
   const extra = wasComeback ? pick("winComeback") : "";
   $("winText").textContent = (extra ? "🎙️ " + extra + "  ·  " : "") + `סיבובים: ${S.nameA} ${S.roundsA} · ${S.nameB} ${S.roundsB}`;
-  announce([$("winTitle").textContent, extra], true);
+  // one sentence only: after a comeback it becomes "הסגולים לקחו את הסיבוב אחרי מהפך מטורף!"
+  const title = $("winTitle").textContent;
+  announce(extra ? title.replace(/!$/, "") + " " + extra : title, true);
   $("winBtn").textContent = match ? "משחק חדש" : "לסיבוב הבא";
   $("winBtn").classList.toggle("turq", match);
   $("winBtn").onclick = ()=>{ $("winOverlay").classList.remove("show"); if(match) openStart(); else { renderAll(); drawSong(); } };
