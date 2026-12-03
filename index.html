@@ -71,7 +71,8 @@
   .hintbtn{flex:1;background:var(--bg2);border:2px solid var(--line);border-radius:14px;padding:11px;font-weight:700;font-size:15px}
   .hintbtn .cnt{color:var(--y);font-size:12px;display:block;font-weight:500}
   .next{flex:1;background:var(--y);color:var(--bg);border-radius:14px;padding:11px;font-weight:900;font-size:16px}
-  #btnNext{background:#5ee6a8;color:#1a1248}
+  #btnNext,.next.turq{background:#5ee6a8;color:#1a1248}
+  #newGame{border-color:#5ee6a8;color:#5ee6a8;font-weight:800}
   #btnPrev{border-color:#5ee6a8;color:#5ee6a8}
   #btnHints{font-size:16px;font-weight:900}
 
@@ -810,7 +811,7 @@ const LINES = {
 };
 /* the lines that carry a team name */
 const sayPoint = n => `נקודה ${le(n)}!`;
-const sayRound = n => `${n} לוקחים את הסיבוב!`;
+const sayRound = n => `${n} לקחו את הסיבוב!`;
 const sayMatch = n => `הגביע הולך ${le(n)}!`;
 const pick = (k, side) => { const a=LINES[k]; const l=a[Math.floor(Math.random()*a.length)]; return side ? l.replace("{T}", teamName(side)) : l; };
 const lead = p => p>0 ? "A" : p<0 ? "B" : null;
@@ -848,7 +849,7 @@ function award(side){
   else if(S.streak>=4){ comment=pick("streak4", side); big=true; }
   else if(S.streak===3){ comment=pick("streak3", side); big=true; }
   else if(S.streak===2){ comment=pick("streak2", side); }
-  if(Math.abs(S.pos)===WIN_STEPS-1 && lead(S.pos)===side) comment = (comment? comment+" " : "") + pick("matchpoint", side);
+  if(Math.abs(S.pos)===WIN_STEPS-1 && lead(S.pos)===side) comment = pick("matchpoint", side);   // one step from the trophy: said on its own
   const line = sayPoint(teamName(side));
   announce(comment ? [comment] : [line], big);
   if(comment) toast("🎙️ " + comment, side);
@@ -861,6 +862,7 @@ function showWin(w, wasComeback){
   $("winText").textContent = (extra ? "🎙️ " + extra + "  ·  " : "") + `סיבובים: ${S.nameA} ${S.roundsA} · ${S.nameB} ${S.roundsB}`;
   announce([$("winTitle").textContent, extra], true);
   $("winBtn").textContent = match ? "משחק חדש" : "לסיבוב הבא";
+  $("winBtn").classList.toggle("turq", match);
   $("winBtn").onclick = ()=>{ $("winOverlay").classList.remove("show"); if(match) openStart(); else { renderAll(); drawSong(); } };
   $("winOverlay").classList.add("show"); renderAll(); confetti(w);
 }
