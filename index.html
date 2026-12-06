@@ -1056,6 +1056,8 @@ let ytState=-1, ytStateWatch=null;   // player state sent by YouTube: 1 playing,
 let ytTime=0;   // where the video is now (sent by the player), used by the check mode's start button
 window.addEventListener("message", e=>{
   if(!/(^|\.)youtube(-nocookie)?\.com$/.test((()=>{try{return new URL(e.origin).hostname}catch(_){return ""}})())) return;
+  const f = typeof ytFrame==="function" && ytFrame();
+  if(f && e.source===f.contentWindow) ytReady(f);   // the player answered: it now takes commands
   try{ const d = typeof e.data==="string" ? JSON.parse(e.data) : e.data;
     if(d && d.info && typeof d.info.currentTime==="number") ytTime = d.info.currentTime;
     const st = d && (d.event==="onStateChange" ? d.info : d.info && d.info.playerState);
@@ -1067,18 +1069,27 @@ window.addEventListener("message", e=>{
    (hidden), and the play tap only says "play". Keeping the same player also lets YouTube count
    the ads it already showed, instead of seeing a brand-new player for every song. */
 let ytPrep=null, ytLoaded=false;
-const ytSrc = (id,start,auto) => `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=${auto?1:0}&playsinline=1&rel=0&enablejsapi=1${start?"&start="+start:""}&origin=${encodeURIComponent(location.origin)}`;
+const ytSrc = (id,start,auto,mute) => `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=${auto?1:0}${mute?"&mute=1":""}&playsinline=1&rel=0&enablejsapi=1${start?"&start="+start:""}&origin=${encodeURIComponent(location.origin)}`;
 const ytFrame = () => $("tvVideo").querySelector("iframe.yt");
 function ytCmd(func, args){ const f=ytFrame(); if(f) f.contentWindow.postMessage(JSON.stringify({event:"command",func,args:args||[]}),"https://www.youtube.com"); }
-function ytMake(id, start, auto){
+function ytMake(id, start, auto, mute){
   ytLoaded=false;
-  $("tvVideo").innerHTML = `<iframe class="yt" src="${ytSrc(id,start,auto)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="נגן יוטיוב"></iframe>`;
+  $("tvVideo").innerHTML = `<iframe class="yt" src="${ytSrc(id,start,auto,mute)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="נגן יוטיוב"></iframe>`;
   const f=ytFrame();
+  // like YouTube's own player script: keep saying "listening" until the player answers
   f.addEventListener("load",()=>{
-    ytLoaded=true;
-    try{ f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"tv",channel:"widget"}),"https://www.youtube.com"); }catch(_){}
-    if(f._then){ const g=f._then; f._then=null; setTimeout(g,300); }
+    let n=0;
+    const hi=()=>{ if(ytLoaded || f!==ytFrame() || ++n>60) return;
+      if(n===12) ytReady(f);   // no answer after 3 s: go ahead anyway
+      try{ f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"tv",channel:"widget"}),"https://www.youtube.com"); }catch(_){}
+      setTimeout(hi,250); };
+    hi();
   });
+}
+function ytReady(f){
+  if(ytLoaded) return;
+  ytLoaded=true;
+  if(f._then){ const g=f._then; f._then=null; setTimeout(g,100); }
 }
 function ytWhenReady(fn){ const f=ytFrame(); if(!f) return; if(ytLoaded) fn(); else f._then=fn; }
 function ytPrepare(id, start){
@@ -1093,11 +1104,13 @@ function ytPrepare(id, start){
 function openYT(id, start, auto){
   start = Math.max(0, Math.floor(start||0)); ytTime = start;
   const key = id+"@"+start;
+  ytState=-1;
   if(auto) ytAutoSound();
   $("tvVideo").classList.remove("prep");
   $("scene").classList.add("playing"); document.body.classList.add("tvon");
-  if(!ytFrame()) ytMake(id, start, true);
-  else if(ytPrep===key) ytWhenReady(()=>{ if(auto) ytCmd("mute"); ytCmd("playVideo"); });
+  if(!ytFrame()) ytMake(id, start, true, auto);
+  else if(auto) ytWhenReady(()=>{ ytCmd("mute"); ytCmd("loadVideoById",[id,start]); });
+  else if(ytPrep===key) ytWhenReady(()=>ytCmd("playVideo"));
   else ytWhenReady(()=>{ if(auto) ytCmd("mute"); ytCmd("loadVideoById",[id,start]); });
   ytPrep = key;
 }
