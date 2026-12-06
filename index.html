@@ -88,6 +88,7 @@
   .tvscreen{position:relative;width:100%;aspect-ratio:5/4;min-height:200px;border-radius:18px/22px;overflow:hidden;
       background:radial-gradient(ellipse at 40% 35%,#5b5f66,#2c2f34 70%,#16181b)}
   .tvscreen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px)}
+  #tvVideo.prep{visibility:hidden;pointer-events:none}
   .tvscreen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:2}
   .tvside{flex:none;width:clamp(44px,13vw,58px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px;
       border-radius:10px;background:linear-gradient(180deg,#3c2c22,#2a1e17)}
@@ -413,7 +414,7 @@
     <div class="opts" id="startDj">
       <button data-v="rotate"><span class="ico" data-art="dj-rotate">🔄</span>מתחלף<small>כל שיר מקבוצה אחרת</small></button>
       <button data-v="fixed"><span class="ico" data-art="dj-fixed">🎧</span>קבוע</button></div></div>
-  <div class="playsec"><span>🎵 איפה מנגנים?</span><div class="pseg" id="startPlayer"><button data-v="spe">ספוטיפיי<small>בלי פרסומות</small></button><button data-v="yt">יוטיוב<small>עם פרסומות</small></button></div></div>
+  <div class="playsec"><span>🎵 איפה מנגנים?</span><div class="pseg" id="startPlayer"><button data-v="spe">ספוטיפיי</button><button data-v="yt">יוטיוב</button></div></div>
   <div class="err" id="startErr"></div>
   <div class="rowpair"><button class="genrow" id="startCats"><span>🎬 ז'אנרים</span><b id="catsSummary">הכול</b><span class="chev">‹</span></button><button class="genrow" id="startVoice"><span>🎙️ קריין</span><b id="voiceSummary"></b><span class="chev">‹</span></button></div>
   <button class="next" id="startGo">יאללה, מתחילים!</button>
@@ -738,6 +739,8 @@ function renderCard(){
   $("playLink").classList.toggle("yt", !!yid);
   $("playTxt").textContent = yid ? "יוטיוב" : "ספוטיפיי";
   $("playLink").dataset.sp = spid || "";
+  if(spid) spPrepare(spid);
+  else if(spPrep && !$("scene").classList.contains("playing")) closeYT();
   $("playLink").dataset.yt = yid || "";
   $("playLink").dataset.ys = ys || 0;
   $("hintCnt").textContent = given.size ? `${given.size} נאמרו` : "בחרו מה לתת";
@@ -1059,10 +1062,12 @@ function openYT(id, start){
   f.addEventListener("load",()=>{ try{ f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"tv",channel:"widget"}),"https://www.youtube.com"); }catch(_){} });
 }
 /* Spotify's own embed player inside the TV: no ads; 30 s preview, or the full song when logged in to Spotify */
-let spApi=null, spCtl=null, spWait=null;
+let spApi=null, spCtl=null, spWait=null, spPrep=null;
 function loadSpApi(){
   if(spApi || document.getElementById("spApiJs")) return;
-  window.onSpotifyIframeApiReady = api => { spApi=api; if(spWait){ const w=spWait; spWait=null; w(); } };
+  window.onSpotifyIframeApiReady = api => { spApi=api;
+    if(spWait){ const w=spWait; spWait=null; w(); }
+    else { const id=cur && songSP(cur); if(id) spPrepare(id); } };
   const sc=document.createElement("script"); sc.id="spApiJs"; sc.async=true;
   sc.src="https://open.spotify.com/embed/iframe-api/v1"; document.head.appendChild(sc);
 }
@@ -1070,7 +1075,27 @@ function spPlain(id){   // the plain embed, if the controller script can't load
   $("tvVideo").innerHTML = `<iframe src="https://open.spotify.com/embed/track/${id}?theme=0"
     allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="נגן ספוטיפיי"></iframe>`;
 }
+/* load the player for the song on the card ahead of time (hidden), so the play tap starts it at once */
+function spPrepare(id){
+  if(!spApi){ loadSpApi(); return; }
+  if($("scene").classList.contains("playing") || (spPrep===id && spCtl)) return;
+  if(spCtl){ try{ spCtl.destroy(); }catch(_){} spCtl=null; }
+  spPrep=id;
+  $("tvVideo").classList.add("prep"); $("tvVideo").innerHTML = '<div id="spEmbed"></div>';
+  try{
+    spApi.createController($("spEmbed"), {uri:"spotify:track:"+id, width:"100%", height:"100%"}, c=>{
+      if(spPrep!==id){ try{ c.destroy(); }catch(_){} return; }
+      spCtl=c;
+    });
+  }catch(_){ spPrep=null; $("tvVideo").classList.remove("prep"); $("tvVideo").innerHTML=""; }
+}
 function openSP(id){
+  if(spCtl && spPrep===id){   // ready and waiting: show it and play in the same tap
+    $("tvVideo").classList.remove("prep");
+    $("scene").classList.add("playing"); document.body.classList.add("tvon");
+    try{ spCtl.play(); }catch(_){}
+    return;
+  }
   closeYT();
   $("tvVideo").innerHTML = '<div id="spEmbed"></div>';
   $("scene").classList.add("playing"); document.body.classList.add("tvon");
@@ -1085,7 +1110,7 @@ function openSP(id){
   if(spApi) make();
   else { spWait=make; loadSpApi(); setTimeout(()=>{ if(!spApi && $("spEmbed")){ spWait=null; spPlain(id); } }, 5000); }
 }
-function closeYT(){ if(spCtl){ try{ spCtl.destroy(); }catch(_){} spCtl=null; } tvMuted=false; $("tvMute").classList.remove("muted"); $("tvVideo").innerHTML = ""; $("scene").classList.remove("playing"); document.body.classList.remove("tvon"); }
+function closeYT(){ if(spCtl){ try{ spCtl.destroy(); }catch(_){} spCtl=null; } spPrep=null; $("tvVideo").classList.remove("prep"); tvMuted=false; $("tvMute").classList.remove("muted"); $("tvVideo").innerHTML = ""; $("scene").classList.remove("playing"); document.body.classList.remove("tvon"); }
 /* the small knob mutes / unmutes the video (the player's own mute, as its speaker button does) */
 let tvMuted=false;
 function ytCmd(func){ const f=$("tvVideo").querySelector("iframe"); if(f) f.contentWindow.postMessage(JSON.stringify({event:"command",func,args:[]}),"https://www.youtube.com"); }
@@ -1213,7 +1238,6 @@ function renderPlayer(){
 $("startPlayer").onclick = e=>{
   const b=e.target.closest("button"); if(!b) return;
   S.player = b.dataset.v; save(); renderPlayer();
-  toast(S.player==="yt" ? "📺 יוטיוב: השיר המלא, עם פרסומות" : "🎧 ספוטיפיי: 30 שניות בלי פרסומות · מחוברים לספוטיפיי? השיר המלא");
   if(S.player!=="yt") loadSpApi();
 };
 $("startVoice").onclick = ()=>{ voiceButtons(curVoice().key); show("voiceOverlay"); };
