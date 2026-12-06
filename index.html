@@ -1013,7 +1013,12 @@ $("btnHints").onclick = ()=>{ renderFacts(); show("hintsOverlay"); };
 $("facts").onclick = e=>{ const b=e.target.closest(".fact"); if(!b) return; const k=b.dataset.k; given.has(k)?given.delete(k):given.add(k); renderFacts(); renderCard(); };
 $("closeHints").onclick = ()=>hide("hintsOverlay");
 $("hintsOverlay").onclick = e=>{ if(e.target.id==="hintsOverlay") hide("hintsOverlay"); };
-$("btnNext").onclick = ()=>drawSong();
+$("btnNext").onclick = ()=>{
+  drawSong();
+  // the tap on "next" also starts the new song in the TV (YouTube only; Spotify opens its own app)
+  const id = $("playLink").dataset.yt;
+  if(id) openYT(id, +$("playLink").dataset.ys||0);
+};
 
 /* YouTube songs play in a player inside the app; Spotify and YouTube searches still open outside */
 function ytId(url){
