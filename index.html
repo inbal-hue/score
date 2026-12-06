@@ -101,6 +101,8 @@
       background:linear-gradient(180deg,#fff,#d9d4cc 55%,#a9a39c);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 3px 0 #120c08}
   .mutebtn svg{width:70%;max-width:34px}
   .mutebtn .cross{display:none}
+  .mutebtn.hint{animation:knobHint 1s ease-in-out infinite}
+  @keyframes knobHint{50%{transform:scale(1.08);box-shadow:0 0 0 5px rgba(255,210,63,.45)}}
   .mutebtn.muted{background:linear-gradient(180deg,#ffe58a,#ffd23f 55%,#d9a91a)}
   .mutebtn.muted .waves{display:none} .mutebtn.muted .cross{display:inline}
   .mutebtn:active{transform:translateY(2px)}
@@ -1017,7 +1019,7 @@ $("btnNext").onclick = ()=>{
   drawSong();
   // the tap on "next" also starts the new song in the TV (YouTube only; Spotify opens its own app)
   const id = $("playLink").dataset.yt;
-  if(id) openYT(id, +$("playLink").dataset.ys||0);
+  if(id) openYT(id, +$("playLink").dataset.ys||0, true);
 };
 
 /* YouTube songs play in a player inside the app; Spotify and YouTube searches still open outside */
@@ -1050,11 +1052,14 @@ function songYT(s){
   const isYT = s.link && /^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//.test(s.link);
   return isYT ? ytId(s.link) : null;
 }
+let ytState=-1, ytStateWatch=null;   // player state sent by YouTube: 1 playing, 2 paused, 3 buffering
 let ytTime=0;   // where the video is now (sent by the player), used by the check mode's start button
 window.addEventListener("message", e=>{
   if(!/(^|\.)youtube(-nocookie)?\.com$/.test((()=>{try{return new URL(e.origin).hostname}catch(_){return ""}})())) return;
   try{ const d = typeof e.data==="string" ? JSON.parse(e.data) : e.data;
-    if(d && d.info && typeof d.info.currentTime==="number") ytTime = d.info.currentTime; }catch(_){}
+    if(d && d.info && typeof d.info.currentTime==="number") ytTime = d.info.currentTime;
+    const st = d && (d.event==="onStateChange" ? d.info : d.info && d.info.playerState);
+    if(typeof st==="number"){ ytState = st; ytStateWatch && ytStateWatch(st); } }catch(_){}
 });
 /* like Spotify: the YouTube player for the song on the card loads ahead of time (hidden),
    so the play tap only has to say "play" */
@@ -1085,17 +1090,37 @@ function ytPrepare(id, start){
   if(ytFrame()) ytWhenReady(()=>ytCmd("cueVideoById",[id,start]));
   else ytMake(id, start, false);
 }
-function openYT(id, start){
+function openYT(id, start, auto){
   start = Math.max(0, Math.floor(start||0)); ytTime = start;
   const key = id+"@"+start;
+  if(auto) ytAutoSound();
   $("tvVideo").classList.remove("prep");
   $("scene").classList.add("playing"); document.body.classList.add("tvon");
   if(!ytFrame()) ytMake(id, start, true);
-  else if(ytPrep===key) ytWhenReady(()=>ytCmd("playVideo"));
-  else ytWhenReady(()=>ytCmd("loadVideoById",[id,start]));
+  else if(ytPrep===key) ytWhenReady(()=>{ if(auto) ytCmd("mute"); ytCmd("playVideo"); });
+  else ytWhenReady(()=>{ if(auto) ytCmd("mute"); ytCmd("loadVideoById",[id,start]); });
   ytPrep = key;
 }
+/* a phone lets a video start by itself only while muted: after "next" the song starts muted,
+   and the sound is turned on as soon as it plays. If the phone stops it when the sound comes on,
+   it plays on muted and the mute knob lights up: one tap on it brings the sound. */
+function ytAutoSound(){
+  clearTimeout(ytAutoSound.t);
+  let step="wait";
+  ytStateWatch = st=>{
+    if(step==="wait" && (st===1 || st===3)){
+      step="unmute"; ytCmd("unMute");
+      ytAutoSound.t=setTimeout(()=>{ if(step==="unmute"){ step="done"; ytStateWatch=null; } }, 1500);
+    } else if(step==="unmute" && st===2){
+      step="done"; ytStateWatch=null; clearTimeout(ytAutoSound.t);
+      ytCmd("mute"); ytCmd("playVideo");
+      tvMuted=true; $("tvMute").classList.add("muted","hint");
+    }
+  };
+  ytAutoSound.t=setTimeout(()=>{ ytStateWatch=null; }, 8000);
+}
 function closeYT(){
+  ytStateWatch=null; clearTimeout(ytAutoSound.t); $("tvMute").classList.remove("hint");
   if(tvMuted) ytCmd("unMute");
   tvMuted=false; $("tvMute").classList.remove("muted");
   ytCmd("pauseVideo"); ytPrep=null;
@@ -1104,7 +1129,7 @@ function closeYT(){
 }
 /* the small knob mutes / unmutes the video (the player's own mute, as its speaker button does) */
 let tvMuted=false;
-$("tvMute").onclick = ()=>{ tvMuted=!tvMuted; ytCmd(tvMuted?"mute":"unMute"); $("tvMute").classList.toggle("muted", tvMuted); };
+$("tvMute").onclick = ()=>{ tvMuted=!tvMuted; $("tvMute").classList.remove("hint"); ytCmd(tvMuted?"mute":"unMute"); $("tvMute").classList.toggle("muted", tvMuted); };
 function dockYT(on){ $("ytOverlay").classList.toggle("dock", on); document.body.classList.toggle("ytdocked", on); }
 $("ytMin").onclick = ()=>dockYT(true);
 $("ytExpand").onclick = ()=>dockYT(false);
