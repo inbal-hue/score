@@ -1206,6 +1206,7 @@ $("ytExternal").addEventListener("click", ()=>setTimeout(closeYT, 300));
 $("btnPrev").onclick = ()=>{
   const id = songHist.pop();
   if(!id){ toast("זה השיר הראשון במשחק"); return; }
+  if($("scene").classList.contains("playing")) closeYT();   // stop the song that was playing
   if(cur) S.deck.unshift(cur.id);            // the current song comes back as the next one
   S.djTurn = S.djTurn==="A" ? "B" : "A";
   S.played = Math.max(1, S.played-1);
