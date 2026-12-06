@@ -207,7 +207,7 @@
   #startGens .gtx{display:flex;flex-direction:column;align-items:center;line-height:1.1}
   #startGens .art{display:block;width:auto;max-width:112%;flex:none;object-fit:contain;object-position:bottom}
   #startGens .a-kids{height:52%} #startGens .a-teens{height:69%} #startGens .a-young{height:70%} #startGens .a-adults{height:70%}
-  .djart{position:relative;pointer-events:none;width:min(92%,calc(20dvh * 1.15));margin:-10px auto -19px}
+  .djart{position:relative;pointer-events:none;width:min(92%,calc(14dvh * 1.15));margin:-10px auto -19px}
   .djart img{display:block;width:100%;height:auto}
   .djart .djbase{position:relative;z-index:1}
   .djart .djhand{position:absolute;inset:0;z-index:5}
@@ -216,7 +216,7 @@
   #startDj .ico{display:none}
   #startDj{background:linear-gradient(180deg,#2a1f63,#1a1248);border-radius:18px;padding:14px;gap:10px;border:2px solid rgba(94,230,168,.35);box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 4px 0 rgba(10,5,40,.45)}
   #startDj button{padding-top:12px;justify-content:center}
-  @media (max-height:720px){ .djart{width:min(92%,calc(13dvh * 1.15))} }
+  @media (max-height:720px){ .djart{width:min(92%,calc(11dvh * 1.15))} }
   @media (max-height:600px){ .djart{display:none} #startDj button{padding-top:4px} }
   .start .opts button{padding:clamp(2px,.9dvh,8px) 4px;font-size:clamp(13px,2.1dvh,15px)}
   .start .ico{font-size:clamp(16px,4.4dvh,36px)}
@@ -1074,8 +1074,19 @@ function loadSpApi(){
 function spPlain(id){   // the plain embed, if the controller script can't load
   $("tvVideo").innerHTML = `<iframe src="https://open.spotify.com/embed/track/${id}?theme=0"
     allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="נגן ספוטיפיי"></iframe>`;
+  fitSp();
 }
 /* load the player for the song on the card ahead of time (hidden), so the play tap starts it at once */
+/* Spotify's player has its big layout only from 352px high; on a phone the TV is smaller,
+   so the player is drawn at 352px and scaled down to fill the whole screen */
+function fitSp(){
+  const f=$("tvVideo").querySelector("iframe"); if(!f || !/spotify\.com/.test(f.src||"")) return;
+  const r=$("tvScreen").getBoundingClientRect(); if(!r.height) return;
+  const k=Math.min(1, r.height/352);
+  Object.assign(f.style, {inset:"auto", left:"0", top:"0", transformOrigin:"0 0",
+    width:(r.width/k)+"px", height:(r.height/k)+"px", transform:k<1?`scale(${k})`:""});
+}
+addEventListener("resize", fitSp);
 function spPrepare(id){
   if(!spApi){ loadSpApi(); return; }
   if($("scene").classList.contains("playing") || (spPrep===id && spCtl)) return;
@@ -1085,7 +1096,7 @@ function spPrepare(id){
   try{
     spApi.createController($("spEmbed"), {uri:"spotify:track:"+id, width:"100%", height:"100%"}, c=>{
       if(spPrep!==id){ try{ c.destroy(); }catch(_){} return; }
-      spCtl=c;
+      spCtl=c; fitSp();
     });
   }catch(_){ spPrep=null; $("tvVideo").classList.remove("prep"); $("tvVideo").innerHTML=""; }
 }
@@ -1094,6 +1105,7 @@ function openSP(id){
     $("tvVideo").classList.remove("prep");
     $("scene").classList.add("playing"); document.body.classList.add("tvon");
     try{ spCtl.play(); }catch(_){}
+    fitSp(); requestAnimationFrame(fitSp);
     return;
   }
   closeYT();
@@ -1103,7 +1115,7 @@ function openSP(id){
     const el=$("spEmbed"); if(!el) return;
     try{
       spApi.createController(el, {uri:"spotify:track:"+id, width:"100%", height:"100%"}, c=>{
-        spCtl=c; c.addListener("ready", ()=>{ try{ c.play(); }catch(_){} });
+        spCtl=c; fitSp(); c.addListener("ready", ()=>{ try{ c.play(); }catch(_){} });
       });
     }catch(_){ spPlain(id); }
   };
