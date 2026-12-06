@@ -215,6 +215,7 @@
   #startDj .ico{display:none}
   #startDj{background:linear-gradient(180deg,#2a1f63,#1a1248);border-radius:18px;padding:14px;gap:10px;border:2px solid rgba(94,230,168,.35);box-shadow:inset 0 2px 0 rgba(255,255,255,.08),0 4px 0 rgba(10,5,40,.45)}
   #startDj button{padding-top:12px;justify-content:center}
+  @media (max-height:720px){ .djart{width:min(92%,calc(13dvh * 1.15))} }
   @media (max-height:600px){ .djart{display:none} #startDj button{padding-top:4px} }
   .start .opts button{padding:clamp(2px,.9dvh,8px) 4px;font-size:clamp(13px,2.1dvh,15px)}
   .start .ico{font-size:clamp(16px,4.4dvh,36px)}
@@ -228,6 +229,12 @@
   .teamsec input::placeholder{color:rgba(255,255,255,.55)}
   .teamsec .tA{--tc:var(--a)} .teamsec .tB{--tc:var(--y)}
   .teamq{color:#fff;font-weight:900;font-size:clamp(13px,2dvh,15px);margin:0 2px clamp(3px,.8dvh,6px)}
+  .playsec{display:flex;align-items:center;gap:10px;margin-bottom:clamp(5px,1.2dvh,10px);font-weight:900;font-size:14px}
+  .playsec>span{flex:none}
+  .pseg{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:14px;background:rgba(255,255,255,.07);border:2px solid color-mix(in srgb,#5ee6a8 45%,transparent)}
+  .pseg button{border:0;border-radius:10px;padding:clamp(3px,.8dvh,6px) 6px;line-height:1.15;background:transparent;color:#fff;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
+  .pseg button small{display:block;font-size:10.5px;font-weight:700;opacity:.8;line-height:1.1;white-space:nowrap}
+  .pseg button.on{background:#5ee6a8;color:#1a1248}
   .rowpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
   .rowpair .genrow{padding-inline:10px;font-size:14px}
   .rowpair .genrow b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -406,6 +413,7 @@
     <div class="opts" id="startDj">
       <button data-v="rotate"><span class="ico" data-art="dj-rotate">🔄</span>מתחלף<small>כל שיר מקבוצה אחרת</small></button>
       <button data-v="fixed"><span class="ico" data-art="dj-fixed">🎧</span>קבוע</button></div></div>
+  <div class="playsec"><span>🎵 איפה מנגנים?</span><div class="pseg" id="startPlayer"><button data-v="spe">ספוטיפיי<small>בלי פרסומות</small></button><button data-v="yt">יוטיוב<small>עם פרסומות</small></button></div></div>
   <div class="err" id="startErr"></div>
   <div class="rowpair"><button class="genrow" id="startCats"><span>🎬 ז'אנרים</span><b id="catsSummary">הכול</b><span class="chev">‹</span></button><button class="genrow" id="startVoice"><span>🎙️ קריין</span><b id="voiceSummary"></b><span class="chev">‹</span></button></div>
   <button class="next" id="startGo">יאללה, מתחילים!</button>
@@ -722,12 +730,14 @@ function renderCard(){
   $("aArtist").textContent = cur.artist || "";
   const q = encodeURIComponent((cur.title+" "+(cur.artist||"")).trim());
   // YouTube first (plays inside the game); the Spotify link stays as a fallback for songs without one
-  const yid = songYT(cur);
+  const spid = songSP(cur);
+  const yid = spid ? null : songYT(cur);   // songs without a Spotify track fall back to YouTube
   const isSp = cur.link && /^https:\/\/open\.spotify\.com\//.test(cur.link);
   const ys = songStart(cur);
   $("playLink").href = yid ? "https://www.youtube.com/watch?v="+yid+(ys?"&t="+ys:"") : isSp ? cur.link : "https://open.spotify.com/search/"+q;
   $("playLink").classList.toggle("yt", !!yid);
   $("playTxt").textContent = yid ? "יוטיוב" : "ספוטיפיי";
+  $("playLink").dataset.sp = spid || "";
   $("playLink").dataset.yt = yid || "";
   $("playLink").dataset.ys = ys || 0;
   $("hintCnt").textContent = given.size ? `${given.size} נאמרו` : "בחרו מה לתת";
@@ -1021,6 +1031,11 @@ function songStart(s){
   return S.qa && q!=null ? q : (s.yts||0);
 }
 const fmtT = t => Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+function songSP(s){   // Spotify track id, when the players chose Spotify (check mode always tests YouTube)
+  if(!s || S.qa || playerMode()!=="spe") return null;
+  const m = (s.link||"").match(/open\.spotify\.com\/track\/([A-Za-z0-9]{22})/);
+  return m ? m[1] : null;
+}
 function songYT(s){
   if(!s) return null;
   if(s.yt) return /^[\w-]{11}$/.test(s.yt) ? s.yt : ytId(s.yt);
@@ -1043,17 +1058,46 @@ function openYT(id, start){
   const f=$("tvVideo").querySelector("iframe");
   f.addEventListener("load",()=>{ try{ f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"tv",channel:"widget"}),"https://www.youtube.com"); }catch(_){} });
 }
-function closeYT(){ tvMuted=false; $("tvMute").classList.remove("muted"); $("tvVideo").innerHTML = ""; $("scene").classList.remove("playing"); document.body.classList.remove("tvon"); }
+/* Spotify's own embed player inside the TV: no ads; 30 s preview, or the full song when logged in to Spotify */
+let spApi=null, spCtl=null, spWait=null;
+function loadSpApi(){
+  if(spApi || document.getElementById("spApiJs")) return;
+  window.onSpotifyIframeApiReady = api => { spApi=api; if(spWait){ const w=spWait; spWait=null; w(); } };
+  const sc=document.createElement("script"); sc.id="spApiJs"; sc.async=true;
+  sc.src="https://open.spotify.com/embed/iframe-api/v1"; document.head.appendChild(sc);
+}
+function spPlain(id){   // the plain embed, if the controller script can't load
+  $("tvVideo").innerHTML = `<iframe src="https://open.spotify.com/embed/track/${id}?theme=0"
+    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="נגן ספוטיפיי"></iframe>`;
+}
+function openSP(id){
+  closeYT();
+  $("tvVideo").innerHTML = '<div id="spEmbed"></div>';
+  $("scene").classList.add("playing"); document.body.classList.add("tvon");
+  const make = ()=>{
+    const el=$("spEmbed"); if(!el) return;
+    try{
+      spApi.createController(el, {uri:"spotify:track:"+id, width:"100%", height:"100%"}, c=>{
+        spCtl=c; c.addListener("ready", ()=>{ try{ c.play(); }catch(_){} });
+      });
+    }catch(_){ spPlain(id); }
+  };
+  if(spApi) make();
+  else { spWait=make; loadSpApi(); setTimeout(()=>{ if(!spApi && $("spEmbed")){ spWait=null; spPlain(id); } }, 5000); }
+}
+function closeYT(){ if(spCtl){ try{ spCtl.destroy(); }catch(_){} spCtl=null; } tvMuted=false; $("tvMute").classList.remove("muted"); $("tvVideo").innerHTML = ""; $("scene").classList.remove("playing"); document.body.classList.remove("tvon"); }
 /* the small knob mutes / unmutes the video (the player's own mute, as its speaker button does) */
 let tvMuted=false;
 function ytCmd(func){ const f=$("tvVideo").querySelector("iframe"); if(f) f.contentWindow.postMessage(JSON.stringify({event:"command",func,args:[]}),"https://www.youtube.com"); }
-$("tvMute").onclick = ()=>{ tvMuted=!tvMuted; ytCmd(tvMuted?"mute":"unMute"); $("tvMute").classList.toggle("muted", tvMuted); };
+$("tvMute").onclick = ()=>{ tvMuted=!tvMuted;
+  if(spCtl){ try{ spCtl.togglePlay(); }catch(_){} } else ytCmd(tvMuted?"mute":"unMute"); $("tvMute").classList.toggle("muted", tvMuted); };
 function dockYT(on){ $("ytOverlay").classList.toggle("dock", on); document.body.classList.toggle("ytdocked", on); }
 $("ytMin").onclick = ()=>dockYT(true);
 $("ytExpand").onclick = ()=>dockYT(false);
 $("ytStop").onclick = closeYT;
 $("playLink").addEventListener("click", e=>{
-  const id = $("playLink").dataset.yt;
+  const sp = $("playLink").dataset.sp, id = $("playLink").dataset.yt;
+  if(sp){ e.preventDefault(); openSP(sp); return; }
   if(id){ e.preventDefault(); openYT(id, +$("playLink").dataset.ys||0); }
 });
 $("ytClose").onclick = closeYT;
@@ -1108,7 +1152,8 @@ function closeScan(){
 function onCardScanned(id){
   stat("scan","סריקת קלף");
   showSong(id);
-  const yid = cur && songYT(cur);
+  const spid = cur && songSP(cur), yid = !spid && cur && songYT(cur);
+  if(spid){ openSP(spid); return; }
   if(yid){ openYT(yid, songStart(cur)); return; }
   // browsers only allow opening another app right after a tap, and the camera search takes too long,
   // so the play button pulses and one tap starts the song
@@ -1161,6 +1206,16 @@ function voiceButtons(sel){
     if(b.dataset.v!=="off") announce(sayPoint(n), false, b.dataset.v);
   });
 }
+const playerMode = () => S.player==="yt" ? "yt" : "spe";   // Spotify inside the TV is the default
+function renderPlayer(){
+  $("startPlayer").querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.v===playerMode()));
+}
+$("startPlayer").onclick = e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  S.player = b.dataset.v; save(); renderPlayer();
+  toast(S.player==="yt" ? "📺 יוטיוב: השיר המלא, עם פרסומות" : "🎧 ספוטיפיי: 30 שניות בלי פרסומות · מחוברים לספוטיפיי? השיר המלא");
+  if(S.player!=="yt") loadSpApi();
+};
 $("startVoice").onclick = ()=>{ voiceButtons(curVoice().key); show("voiceOverlay"); };
 $("voiceSave").onclick = ()=>{
   const k = segGet("voiceList") || VOICES[0].key;
@@ -1173,7 +1228,7 @@ $("stA").onkeydown = e=>{ if(e.key==="Enter"){ e.preventDefault(); $("stB").focu
 $("stB").onkeydown = e=>{ if(e.key==="Enter"){ e.preventDefault(); $("stB").blur(); } };
 function openStart(){
   $("stA").value = S.nameA==="הסגולים" ? "" : S.nameA; $("stB").value = S.nameB==="הכתומים" ? "" : S.nameB;
-  voiceSummary();
+  voiceSummary(); renderPlayer(); if(playerMode()==="spe") loadSpApi();
   genButtons("startGens", S.gens);
   segSet("startDj", S.djMode); catsSummary();
   $("startErr").textContent = "";
