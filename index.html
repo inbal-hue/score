@@ -739,9 +739,7 @@ function renderCard(){
   $("playLink").classList.toggle("yt", !!yid);
   $("playTxt").textContent = yid ? "יוטיוב" : "ספוטיפיי";
   $("playLink").dataset.sp = spid || "";
-  if(spid) spPrepare(spid);
-  else if(yid) ytPrepare(yid, ys);
-  else if((spPrep||ytPrep) && !$("scene").classList.contains("playing")) closeYT();
+  if(yid) ytPrepare(yid, ys);
   $("playLink").dataset.yt = yid || "";
   $("playLink").dataset.ys = ys || 0;
   $("hintCnt").textContent = given.size ? `${given.size} נאמרו` : "בחרו מה לתת";
@@ -1055,110 +1053,59 @@ window.addEventListener("message", e=>{
 });
 /* like Spotify: the YouTube player for the song on the card loads ahead of time (hidden),
    so the play tap only has to say "play" */
-let ytPrep=null;
+/* ONE YouTube player stays in the TV for the whole game: the next song is cued into it ahead of time
+   (hidden), and the play tap only says "play". Keeping the same player also lets YouTube count
+   the ads it already showed, instead of seeing a brand-new player for every song. */
+let ytPrep=null, ytLoaded=false;
 const ytSrc = (id,start,auto) => `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=${auto?1:0}&playsinline=1&rel=0&enablejsapi=1${start?"&start="+start:""}&origin=${encodeURIComponent(location.origin)}`;
+const ytFrame = () => $("tvVideo").querySelector("iframe.yt");
+function ytCmd(func, args){ const f=ytFrame(); if(f) f.contentWindow.postMessage(JSON.stringify({event:"command",func,args:args||[]}),"https://www.youtube.com"); }
+function ytMake(id, start, auto){
+  ytLoaded=false;
+  $("tvVideo").innerHTML = `<iframe class="yt" src="${ytSrc(id,start,auto)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="נגן יוטיוב"></iframe>`;
+  const f=ytFrame();
+  f.addEventListener("load",()=>{
+    ytLoaded=true;
+    try{ f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"tv",channel:"widget"}),"https://www.youtube.com"); }catch(_){}
+    if(f._then){ const g=f._then; f._then=null; setTimeout(g,300); }
+  });
+}
+function ytWhenReady(fn){ const f=ytFrame(); if(!f) return; if(ytLoaded) fn(); else f._then=fn; }
 function ytPrepare(id, start){
   start = Math.max(0, Math.floor(start||0));
   const key = id+"@"+start;
   if($("scene").classList.contains("playing") || ytPrep===key) return;
-  if(spCtl){ try{ spCtl.destroy(); }catch(_){} spCtl=null; } spPrep=null;
   ytPrep = key;
   $("tvVideo").classList.add("prep");
-  $("tvVideo").innerHTML = `<iframe src="${ytSrc(id,start,false)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="נגן יוטיוב"></iframe>`;
-  const f=$("tvVideo").querySelector("iframe");
-  f.addEventListener("load",()=>{ f.dataset.loaded="1"; try{ f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"tv",channel:"widget"}),"https://www.youtube.com"); }catch(_){} });
+  if(ytFrame()) ytWhenReady(()=>ytCmd("cueVideoById",[id,start]));
+  else ytMake(id, start, false);
 }
 function openYT(id, start){
   start = Math.max(0, Math.floor(start||0)); ytTime = start;
-  if(ytPrep===id+"@"+start && $("tvVideo").querySelector("iframe")){   // ready and waiting
-    $("tvVideo").classList.remove("prep");
-    $("scene").classList.add("playing"); document.body.classList.add("tvon");
-    const f=$("tvVideo").querySelector("iframe");
-    if(f.dataset.loaded) ytCmd("playVideo");
-    else f.addEventListener("load",()=>setTimeout(()=>ytCmd("playVideo"),300));
-    return;
-  }
-  ytPrep=null; $("tvVideo").classList.remove("prep");
-  $("tvVideo").innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1&rel=0&enablejsapi=1${start?"&start="+start:""}&origin=${encodeURIComponent(location.origin)}"
-    allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="נגן יוטיוב"></iframe>`;
+  const key = id+"@"+start;
+  $("tvVideo").classList.remove("prep");
   $("scene").classList.add("playing"); document.body.classList.add("tvon");
-  const f=$("tvVideo").querySelector("iframe");
-  f.addEventListener("load",()=>{ try{ f.contentWindow.postMessage(JSON.stringify({event:"listening",id:"tv",channel:"widget"}),"https://www.youtube.com"); }catch(_){} });
+  if(!ytFrame()) ytMake(id, start, true);
+  else if(ytPrep===key) ytWhenReady(()=>ytCmd("playVideo"));
+  else ytWhenReady(()=>ytCmd("loadVideoById",[id,start]));
+  ytPrep = key;
 }
-/* Spotify's own embed player inside the TV: no ads; 30 s preview, or the full song when logged in to Spotify */
-let spApi=null, spCtl=null, spWait=null, spPrep=null;
-function loadSpApi(){
-  if(spApi || document.getElementById("spApiJs")) return;
-  window.onSpotifyIframeApiReady = api => { spApi=api;
-    if(spWait){ const w=spWait; spWait=null; w(); }
-    else { const id=cur && songSP(cur); if(id) spPrepare(id); } };
-  const sc=document.createElement("script"); sc.id="spApiJs"; sc.async=true;
-  sc.src="https://open.spotify.com/embed/iframe-api/v1"; document.head.appendChild(sc);
+function closeYT(){
+  if(tvMuted) ytCmd("unMute");
+  tvMuted=false; $("tvMute").classList.remove("muted");
+  ytCmd("pauseVideo"); ytPrep=null;
+  $("tvVideo").classList.add("prep");
+  $("scene").classList.remove("playing"); document.body.classList.remove("tvon");
 }
-function spPlain(id){   // the plain embed, if the controller script can't load
-  $("tvVideo").innerHTML = `<iframe src="https://open.spotify.com/embed/track/${id}?theme=0"
-    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="נגן ספוטיפיי"></iframe>`;
-  fitSp();
-}
-/* load the player for the song on the card ahead of time (hidden), so the play tap starts it at once */
-/* Spotify's player has its big layout only from 352px high; on a phone the TV is smaller,
-   so the player is drawn at 352px and scaled down to fill the whole screen */
-function fitSp(){
-  const f=$("tvVideo").querySelector("iframe"); if(!f || !/spotify\.com/.test(f.src||"")) return;
-  const r=$("tvScreen").getBoundingClientRect(); if(!r.height) return;
-  const k=Math.min(1, r.height/352);
-  Object.assign(f.style, {inset:"auto", left:"0", top:"0", transformOrigin:"0 0",
-    width:(r.width/k)+"px", height:(r.height/k)+"px", transform:k<1?`scale(${k})`:""});
-}
-addEventListener("resize", fitSp);
-function spPrepare(id){
-  if(!spApi){ loadSpApi(); return; }
-  if($("scene").classList.contains("playing") || (spPrep===id && spCtl)) return;
-  if(spCtl){ try{ spCtl.destroy(); }catch(_){} spCtl=null; }
-  spPrep=id; ytPrep=null;
-  $("tvVideo").classList.add("prep"); $("tvVideo").innerHTML = '<div id="spEmbed"></div>';
-  try{
-    spApi.createController($("spEmbed"), {uri:"spotify:track:"+id, width:"100%", height:"100%"}, c=>{
-      if(spPrep!==id){ try{ c.destroy(); }catch(_){} return; }
-      spCtl=c; fitSp();
-    });
-  }catch(_){ spPrep=null; $("tvVideo").classList.remove("prep"); $("tvVideo").innerHTML=""; }
-}
-function openSP(id){
-  if(spCtl && spPrep===id){   // ready and waiting: show it and play in the same tap
-    $("tvVideo").classList.remove("prep");
-    $("scene").classList.add("playing"); document.body.classList.add("tvon");
-    try{ spCtl.play(); }catch(_){}
-    fitSp(); requestAnimationFrame(fitSp);
-    return;
-  }
-  closeYT();
-  $("tvVideo").innerHTML = '<div id="spEmbed"></div>';
-  $("scene").classList.add("playing"); document.body.classList.add("tvon");
-  const make = ()=>{
-    const el=$("spEmbed"); if(!el) return;
-    try{
-      spApi.createController(el, {uri:"spotify:track:"+id, width:"100%", height:"100%"}, c=>{
-        spCtl=c; fitSp(); c.addListener("ready", ()=>{ try{ c.play(); }catch(_){} });
-      });
-    }catch(_){ spPlain(id); }
-  };
-  if(spApi) make();
-  else { spWait=make; loadSpApi(); setTimeout(()=>{ if(!spApi && $("spEmbed")){ spWait=null; spPlain(id); } }, 5000); }
-}
-function closeYT(){ if(spCtl){ try{ spCtl.destroy(); }catch(_){} spCtl=null; } spPrep=null; ytPrep=null; $("tvVideo").classList.remove("prep"); tvMuted=false; $("tvMute").classList.remove("muted"); $("tvVideo").innerHTML = ""; $("scene").classList.remove("playing"); document.body.classList.remove("tvon"); }
 /* the small knob mutes / unmutes the video (the player's own mute, as its speaker button does) */
 let tvMuted=false;
-function ytCmd(func){ const f=$("tvVideo").querySelector("iframe"); if(f) f.contentWindow.postMessage(JSON.stringify({event:"command",func,args:[]}),"https://www.youtube.com"); }
-$("tvMute").onclick = ()=>{ tvMuted=!tvMuted;
-  if(spCtl){ try{ spCtl.togglePlay(); }catch(_){} } else ytCmd(tvMuted?"mute":"unMute"); $("tvMute").classList.toggle("muted", tvMuted); };
+$("tvMute").onclick = ()=>{ tvMuted=!tvMuted; ytCmd(tvMuted?"mute":"unMute"); $("tvMute").classList.toggle("muted", tvMuted); };
 function dockYT(on){ $("ytOverlay").classList.toggle("dock", on); document.body.classList.toggle("ytdocked", on); }
 $("ytMin").onclick = ()=>dockYT(true);
 $("ytExpand").onclick = ()=>dockYT(false);
 $("ytStop").onclick = closeYT;
 $("playLink").addEventListener("click", e=>{
-  const sp = $("playLink").dataset.sp, id = $("playLink").dataset.yt;
-  if(sp){ e.preventDefault(); openSP(sp); return; }
+  const id = $("playLink").dataset.yt;
   if(id){ e.preventDefault(); openYT(id, +$("playLink").dataset.ys||0); }
 });
 $("ytClose").onclick = closeYT;
@@ -1214,7 +1161,6 @@ function onCardScanned(id){
   stat("scan","סריקת קלף");
   showSong(id);
   const spid = cur && songSP(cur), yid = !spid && cur && songYT(cur);
-  if(spid){ openSP(spid); return; }
   if(yid){ openYT(yid, songStart(cur)); return; }
   // browsers only allow opening another app right after a tap, and the camera search takes too long,
   // so the play button pulses and one tap starts the song
