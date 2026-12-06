@@ -1092,27 +1092,17 @@ function ytReady(f){
   if(f._then){ const g=f._then; f._then=null; setTimeout(g,100); }
 }
 function ytWhenReady(fn){ const f=ytFrame(); if(!f) return; if(ytLoaded) fn(); else f._then=fn; }
-function ytPrepare(id, start){
-  start = Math.max(0, Math.floor(start||0));
-  const key = id+"@"+start;
-  if($("scene").classList.contains("playing") || ytPrep===key) return;
-  ytPrep = key;
-  $("tvVideo").classList.add("prep");
-  if(ytFrame()) ytWhenReady(()=>ytCmd("cueVideoById",[id,start]));
-  else ytMake(id, start, false);
-}
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+function ytPrepare(){}   // (players are made fresh for each song)
 function openYT(id, start, auto){
-  start = Math.max(0, Math.floor(start||0)); ytTime = start;
-  const key = id+"@"+start;
-  ytState=-1;
-  if(auto) ytAutoSound();
+  start = Math.max(0, Math.floor(start||0)); ytTime = start; ytState=-1;
   $("tvVideo").classList.remove("prep");
   $("scene").classList.add("playing"); document.body.classList.add("tvon");
-  if(!ytFrame()) ytMake(id, start, true, auto);
-  else if(auto) ytWhenReady(()=>{ ytCmd("mute"); ytCmd("loadVideoById",[id,start]); });
-  else if(ytPrep===key) ytWhenReady(()=>ytCmd("playVideo"));
-  else ytWhenReady(()=>{ if(auto) ytCmd("mute"); ytCmd("loadVideoById",[id,start]); });
-  ytPrep = key;
+  // a fresh player that starts by itself; an iPhone allows that only muted, so after "next" it starts
+  // muted there and the sound is turned on as soon as it plays
+  const muted = auto && isIOS;
+  ytMake(id, start, true, muted);
+  if(muted) ytAutoSound();
 }
 /* a phone lets a video start by itself only while muted: after "next" the song starts muted,
    and the sound is turned on as soon as it plays. If the phone stops it when the sound comes on,
@@ -1130,14 +1120,14 @@ function ytAutoSound(){
       tvMuted=true; $("tvMute").classList.add("muted","hint");
     }
   };
-  ytAutoSound.t=setTimeout(()=>{ ytStateWatch=null; }, 8000);
+  // no word from the player: it may be playing muted, so the knob shows how to get the sound
+  ytAutoSound.t=setTimeout(()=>{ if(step==="wait"){ step="done"; ytStateWatch=null; tvMuted=true; $("tvMute").classList.add("muted","hint"); } }, 4000);
 }
 function closeYT(){
   ytStateWatch=null; clearTimeout(ytAutoSound.t); $("tvMute").classList.remove("hint");
   if(tvMuted) ytCmd("unMute");
   tvMuted=false; $("tvMute").classList.remove("muted");
-  ytCmd("pauseVideo"); ytPrep=null;
-  $("tvVideo").classList.add("prep");
+  $("tvVideo").innerHTML=""; ytLoaded=false; ytPrep=null;
   $("scene").classList.remove("playing"); document.body.classList.remove("tvon");
 }
 /* the small knob mutes / unmutes the video (the player's own mute, as its speaker button does) */
