@@ -414,7 +414,7 @@
     <div class="opts" id="startDj">
       <button data-v="rotate"><span class="ico" data-art="dj-rotate">🔄</span>מתחלף<small>כל שיר מקבוצה אחרת</small></button>
       <button data-v="fixed"><span class="ico" data-art="dj-fixed">🎧</span>קבוע</button></div></div>
-  <div class="playsec"><span>🎵 איפה מנגנים?</span><div class="pseg" id="startPlayer"><button data-v="spe">ספוטיפיי</button><button data-v="yt">יוטיוב</button></div></div>
+  <div class="playsec"><span>🎵 איפה מנגנים?</span><div class="pseg" id="startPlayer"><button data-v="yt">יוטיוב</button><button data-v="sp">ספוטיפיי</button></div></div>
   <div class="err" id="startErr"></div>
   <div class="rowpair"><button class="genrow" id="startCats"><span>🎬 ז'אנרים</span><b id="catsSummary">הכול</b><span class="chev">‹</span></button><button class="genrow" id="startVoice"><span>🎙️ קריין</span><b id="voiceSummary"></b><span class="chev">‹</span></button></div>
   <button class="next" id="startGo">יאללה, מתחילים!</button>
@@ -1036,12 +1036,11 @@ function songStart(s){
 }
 const fmtT = t => Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
 function songSP(s){   // Spotify track id, when the players chose Spotify (check mode always tests YouTube)
-  if(!s || S.qa || playerMode()!=="spe") return null;
-  const m = (s.link||"").match(/open\.spotify\.com\/track\/([A-Za-z0-9]{22})/);
-  return m ? m[1] : null;
+  return null;   // off: Spotify's Developer Policy does not allow its player inside a game
 }
 function songYT(s){
   if(!s) return null;
+  if(playerMode()==="sp" && !S.qa) return null;   // the players chose to listen in the Spotify app
   if(s.yt) return /^[\w-]{11}$/.test(s.yt) ? s.yt : ytId(s.yt);
   const c = S.qa && YT_CHECK[s.id];   // check mode: try the suggested YouTube links, one at a time
   if(c) return Array.isArray(c) ? c[((S.qaPick||{})[s.id]||0) % c.length] : c;
@@ -1268,14 +1267,13 @@ function voiceButtons(sel){
     if(b.dataset.v!=="off") announce(sayPoint(n), false, b.dataset.v);
   });
 }
-const playerMode = () => S.player==="yt" ? "yt" : "spe";   // Spotify inside the TV is the default
+const playerMode = () => S.player==="sp" ? "sp" : "yt";   // YouTube in the TV is the default; Spotify opens the Spotify app
 function renderPlayer(){
   $("startPlayer").querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.v===playerMode()));
 }
 $("startPlayer").onclick = e=>{
   const b=e.target.closest("button"); if(!b) return;
   S.player = b.dataset.v; save(); renderPlayer();
-  if(S.player!=="yt") loadSpApi();
 };
 $("startVoice").onclick = ()=>{ voiceButtons(curVoice().key); show("voiceOverlay"); };
 $("voiceSave").onclick = ()=>{
@@ -1289,7 +1287,7 @@ $("stA").onkeydown = e=>{ if(e.key==="Enter"){ e.preventDefault(); $("stB").focu
 $("stB").onkeydown = e=>{ if(e.key==="Enter"){ e.preventDefault(); $("stB").blur(); } };
 function openStart(){
   $("stA").value = S.nameA==="הסגולים" ? "" : S.nameA; $("stB").value = S.nameB==="הכתומים" ? "" : S.nameB;
-  voiceSummary(); renderPlayer(); if(playerMode()==="spe") loadSpApi();
+  voiceSummary(); renderPlayer();
   genButtons("startGens", S.gens);
   segSet("startDj", S.djMode); catsSummary();
   $("startErr").textContent = "";
