@@ -99,6 +99,11 @@
   button.knob{padding:0}
   .flagbtn{width:100%;flex:none;height:30px;margin-bottom:6px;border-radius:10px;border:0;padding:0;font-size:15px;line-height:1;cursor:pointer;
       background:rgba(255,255,255,.14);box-shadow:0 2px 0 #120c08}
+  .flagbtn.on{background:#ffd23f;box-shadow:0 2px 0 #120c08,0 0 0 2px #ffd23f}
+  .brlist{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:180px;overflow:auto}
+  .brlist div{display:flex;align-items:center;gap:6px;font-size:13px;background:rgba(255,255,255,.08);border-radius:8px;padding:4px 8px}
+  .brlist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .brlist button{border:0;background:none;color:inherit;font-size:16px;cursor:pointer;padding:0 4px}
   .mutebtn{width:100%;flex:1;border-radius:14px;padding:0;display:grid;place-items:center;color:#2a1d6b;
       background:linear-gradient(180deg,#fff,#d9d4cc 55%,#a9a39c);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 3px 0 #120c08}
   .mutebtn svg{width:70%;max-width:34px}
@@ -375,7 +380,7 @@
   <!-- retro TV (placeholder until Inbal's drawing): play button in the middle, YouTube plays on its screen -->
   <div class="tv" id="tv">
     <div class="tvbezel"><div class="tvscreen" id="tvScreen"><a class="play" id="playLink" href="#" target="_blank" rel="noopener"><i></i><span id="playTxt">ספוטיפיי</span></a><div id="tvVideo"></div></div></div>
-    <div class="tvside"><button class="flagbtn" id="tvFlag" aria-label="השיר לא עובד">🚩</button><button class="mutebtn" id="tvMute" aria-label="השתקה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><g class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></g><g class="cross" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></g></svg></button></div>
+    <div class="tvside"><button class="flagbtn" id="tvSwap" aria-label="להחליף בין יוטיוב לספוטיפיי">🔁</button><button class="flagbtn" id="tvFlag" aria-label="השיר לא עובד">🚩</button><button class="mutebtn" id="tvMute" aria-label="השתקה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><g class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></g><g class="cross" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></g></svg></button></div>
   </div>
   </div>
 
@@ -505,9 +510,10 @@
   <div class="field"><label>שירים מקומיים</label>
     <div class="seg" id="segCountry"><button data-v="IL">ישראל 🇮🇱</button><button data-v="global">רק בינלאומי 🌍</button></div>
     <small class="note">נבחר אוטומטית לפי שפת הטלפון</small></div>
-  <div class="field"><label>🚩 שירים שלא נפתחו</label>
-    <small class="note">כשקישור לא עובד, לוחצים 🚩 ליד הטלוויזיה: המשחק עובר לקישור השני ושומר את השיר כאן.</small>
-    <div class="row" style="margin-top:8px"><button class="ghost" id="brCopy" style="flex:2;margin:0">📋 העתקת הרשימה (<span id="brCnt">0</span>)</button><button class="ghost" id="brReset" style="flex:1;margin:0">ניקוי</button></div></div>
+  <div class="field"><label>🚩 קישורים שלא עובדים</label>
+    <small class="note">ליד הטלוויזיה: 🔁 מחליף לשיר הזה בין יוטיוב לספוטיפיי. 🚩 מסמן שהקישור לא עובד או שזה שיר אחר (לחיצה נוספת מבטלת).</small>
+    <div class="brlist" id="brList"></div>
+    <div class="row" style="margin-top:8px"><button class="ghost" id="brCopy" style="flex:2;margin:0">📤 שליחת הדיווח (<span id="brCnt">0</span>)</button><button class="ghost" id="brReset" style="flex:1;margin:0">ניקוי</button></div></div>
   <div class="field" id="qaField" style="display:none"><label>מצב בדיקת שירים</label>
     <div class="seg" id="segQA"><button data-v="off">כבוי</button><button data-v="on">פעיל</button></div>
     <small class="note" id="qaInfo">כפתורים מתחת לשיר לסימון תקין / תקול</small>
@@ -749,6 +755,8 @@ function renderCard(){
   if(yid) ytPrepare(yid, ys);
   $("playLink").dataset.yt = yid || "";
   $("playLink").dataset.ys = ys || 0;
+  $("tvFlag").classList.toggle("on", !!(S.broken||{})[cur.id]);
+  $("tvSwap").classList.toggle("on", !!(S.alt||{})[cur.id]);
   $("hintCnt").textContent = given.size ? `${given.size} נאמרו` : "בחרו מה לתת";
   qaDraw();
 }
@@ -1048,18 +1056,24 @@ const fmtT = t => Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
 function songSP(s){   // Spotify track id, when the players chose Spotify (check mode always tests YouTube)
   return null;   // off: Spotify's Developer Policy does not allow its player inside a game
 }
-function songYT(s){
-  if(!s) return null;
-  const br = (S.broken||{})[s.id] || {};
-  const spOK = /^https:\/\/open\.spotify\.com\/(intl-\w+\/)?track\//.test(s.link||"") && !br.sp;
-  // Spotify mode opens the Spotify app; a song with no working Spotify link plays on YouTube instead
-  if(playerMode()==="sp" && !S.qa && spOK) return null;
-  if(br.yt && !S.qa && spOK) return null;   // YouTube was marked as not working for this song: use Spotify
+function ytOf(s){   // the song's YouTube video, if it has one
   if(s.yt) return /^[\w-]{11}$/.test(s.yt) ? s.yt : ytId(s.yt);
   const c = S.qa && YT_CHECK[s.id];   // check mode: try the suggested YouTube links, one at a time
   if(c) return Array.isArray(c) ? c[((S.qaPick||{})[s.id]||0) % c.length] : c;
   const isYT = s.link && /^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//.test(s.link);
   return isYT ? ytId(s.link) : null;
+}
+const hasSpTrack = s => /^https:\/\/open\.spotify\.com\/(intl-\w+\/)?track\//.test(s.link||"");
+function songYT(s){   // the YouTube video to play, or null to open the song in Spotify
+  if(!s) return null;
+  const yt = ytOf(s);
+  if(S.qa) return yt;
+  const br = (S.broken||{})[s.id] || {};
+  const spOK = hasSpTrack(s) && !br.sp, ytOK = !!yt && !br.yt;
+  let wantYT = playerMode()!=="sp";
+  if((S.alt||{})[s.id]) wantYT = !wantYT;   // 🔁 this song was switched to the other player
+  if(wantYT) return ytOK || !spOK ? yt : null;
+  return spOK || !yt ? null : yt;
 }
 let ytState=-1, ytStateWatch=null;   // player state sent by YouTube: 1 playing, 2 paused, 3 buffering
 let ytTime=0;   // where the video is now (sent by the player), used by the check mode's start button
@@ -1298,7 +1312,7 @@ $("startGo").onclick = ()=>{
 $("btnSettings").onclick = ()=>{
   $("inA").value=S.nameA; $("inB").value=S.nameB;
   $("qaField").style.display = QA_ALLOWED ? "" : "none";
-  $("brCnt").textContent = brCount();
+  brDraw();
   segSet("segRounds",S.roundsToWin); segSet("segCountry",S.country); segSet("segQA",S.qa?"on":"off");
   qaInfo(); show("setOverlay");
 };
@@ -1359,26 +1373,50 @@ $("qaBar").onclick=e=>{
   if(S.qaMarks[cur.id]) toast(QA_LABEL[b.dataset.q]+" · נשמר");
 };
 /* 🚩 the link didn't open: remember it, and try the song's other link right away */
+/* 🔁 play this song on the other player · 🚩 mark the link as not working (press again to undo) */
+function playNow(msg){
+  const yid=$("playLink").dataset.yt;
+  if(yid){ toast(msg+"מנגנים ביוטיוב"); openYT(yid, +$("playLink").dataset.ys||0); }
+  else toast(msg+"לחצו על הטלוויזיה לפתוח בספוטיפיי");
+}
+$("tvSwap").onclick=()=>{
+  if(!cur) return;
+  const before=$("playLink").dataset.yt||"sp";
+  S.alt=S.alt||{}; if(S.alt[cur.id]) delete S.alt[cur.id]; else S.alt[cur.id]=1;
+  renderCard();
+  if((($("playLink").dataset.yt)||"sp")===before){ delete S.alt[cur.id]; renderCard(); toast("לשיר הזה יש רק קישור אחד"); return; }
+  save(); if($("scene").classList.contains("playing")) closeYT();
+  playNow("🔁 ");
+};
 $("tvFlag").onclick=()=>{
   if(!cur) return;
-  const usedYT = !!$("playLink").dataset.yt;
-  S.broken=S.broken||{}; const b=S.broken[cur.id]=S.broken[cur.id]||{};
-  b[usedYT?"yt":"sp"]=1; save();
+  S.broken=S.broken||{};
+  if(S.broken[cur.id]){ delete S.broken[cur.id]; save(); renderCard(); toast("הסימון בוטל"); return; }
+  const usedYT = !!$("playLink").dataset.yt, before=$("playLink").dataset.yt||"sp";
+  S.broken[cur.id]={[usedYT?"yt":"sp"]:1}; save();
   if($("scene").classList.contains("playing")) closeYT();
   renderCard();
-  const yid=$("playLink").dataset.yt, other = usedYT ? !yid && /open\.spotify\.com/.test($("playLink").href) : !!yid;
-  if(!other){ toast("🚩 נשמר. לשיר הזה אין קישור אחר, עברו לשיר הבא"); return; }
-  if(yid){ toast("🚩 נשמר. מנגנים ביוטיוב"); openYT(yid, +$("playLink").dataset.ys||0); }
-  else toast("🚩 נשמר. לחצו על הטלוויזיה לפתוח בספוטיפיי");
+  if((($("playLink").dataset.yt)||"sp")===before){ toast("🚩 נשמר. לשיר הזה אין קישור אחר"); return; }
+  playNow("🚩 נשמר. ");
 };
 const brCount=()=>Object.keys(S.broken||{}).length;
+const songName=id=>{ const x=S.songs.find(z=>z.id===id); return x ? (x.source||"")+" – "+x.title : id; };
+function brDraw(){
+  const b=S.broken||{};
+  $("brCnt").textContent=brCount();
+  $("brList").innerHTML=Object.keys(b).map(id=>`<div><span>${b[id].yt?"יוטיוב":"ספוטיפיי"} · ${esc(songName(id))}</span><button data-id="${id}" aria-label="ביטול">✕</button></div>`).join("");
+}
+$("brList").onclick=e=>{ const id=e.target.dataset&&e.target.dataset.id; if(!id) return; delete S.broken[id]; save(); brDraw(); renderCard(); };
 $("brCopy").onclick=()=>{
-  const b=S.broken||{}, by=k=>Object.keys(b).filter(id=>b[id][k]).join(" ");
-  const txt=`SCORE לא נפתח\nספוטיפיי: ${by("sp")}\nיוטיוב: ${by("yt")}`;
-  const done=()=>toast("הועתק – הדביקי לקלוד");
-  if(navigator.clipboard) navigator.clipboard.writeText(txt).then(done,()=>prompt("העתיקי:",txt)); else prompt("העתיקי:",txt);
+  const b=S.broken||{}, ids=Object.keys(b);
+  if(!ids.length){ toast("אין עדיין שירים מסומנים"); return; }
+  const by=k=>ids.filter(id=>b[id][k]).map(id=>"• "+songName(id)+" ["+id+"]").join("\n")||"—";
+  const txt=`SCORE – קישורים שלא עובדים\n\nספוטיפיי:\n${by("sp")}\n\nיוטיוב:\n${by("yt")}`;
+  if(navigator.share){ navigator.share({text:txt}).catch(()=>{}); return; }
+  const done=()=>toast("הועתק – אפשר להדביק בוואטסאפ");
+  if(navigator.clipboard) navigator.clipboard.writeText(txt).then(done,()=>prompt("העתיקו:",txt)); else prompt("העתיקו:",txt);
 };
-$("brReset").onclick=()=>{ if(confirm("לנקות את רשימת השירים שלא נפתחו?")){ S.broken={}; save(); $("brCnt").textContent=0; renderCard(); } };
+$("brReset").onclick=()=>{ if(confirm("לנקות את כל הסימונים?")){ S.broken={}; save(); brDraw(); renderCard(); } };
 $("qaCopy").onclick=()=>{
   const m=S.qaMarks||{}, st=S.qaStart||{}, by=k=>Object.keys(m).filter(id=>m[id]===k).join(" ");
   const okTxt=Object.keys(m).filter(id=>m[id]==="ok").map(id=>{ const s=S.songs.find(x=>x.id===id);
