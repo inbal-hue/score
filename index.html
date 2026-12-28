@@ -1480,8 +1480,9 @@ function searchSongs(){
   const q = norm($("sq").value), toks = q.split(" ").filter(Boolean);
   if(!toks.length){ $("sqRes").innerHTML=""; $("sqInfo").textContent = `יש במשחק ${S.songs.length} שירים`; return; }
   const sk = t => t.replace(/[יוא]/g,"");   // Hebrew spelling varies (טיטאניק / טייטניק), so also compare without י, ו, א
-  const hits = S.songs.filter(x=>{ const h = norm([x.title,x.artist,x.source,x.sourceEn].join(" ")), hs = sk(h);
-    return toks.every(t=>h.includes(t) || (sk(t).length>1 && hs.includes(sk(t)))); });
+  const hay = x => norm([x.title,x.artist,x.source,x.sourceEn].join(" "));
+  let hits = S.songs.filter(x=>{ const h=hay(x); return toks.every(t=>h.includes(t)); });
+  if(!hits.length) hits = S.songs.filter(x=>{ const hs=sk(hay(x)); return toks.every(t=>sk(t).length>2 && hs.includes(sk(t))); });
   $("sqInfo").textContent = hits.length ? `נמצאו ${hits.length}` : "לא מצאנו. אפשר להציע אותו למטה 👇";
   $("sqRes").innerHTML = hits.slice(0,30).map(x=>`<div class="songitem"><div class="t">✅ ${esc(x.source||"")}<small>♪ ${esc(x.title)}${x.artist?" · "+esc(x.artist):""}</small></div></div>`).join("");
   if(!hits.length && !$("sugSrc").value) $("sugSrc").value = $("sq").value.trim();
