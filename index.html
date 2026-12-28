@@ -266,6 +266,10 @@
   .fact.given .st{color:var(--y)}
 
   .rules ol{padding-inline-start:20px;line-height:1.55;margin:0} .rules li{margin-bottom:7px}
+  .sq,.suggest input{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:0;font-size:16px;font-family:inherit;margin:6px 0}
+  .sqinfo{font-size:13px;color:var(--muted);margin:4px 0}
+  .suggest{margin-top:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.07)}
+  .suggest b{display:block;margin-bottom:4px}
   .songitem{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid #3b3280}
   .songitem .t{flex:1;font-size:14px} .songitem .t small{display:block;color:var(--muted)}
   .songitem button{background:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px}
@@ -524,10 +528,21 @@
 
 <!-- songs -->
 <div class="overlay" id="songsOverlay"><div class="modal">
-  <h2>השירים</h2>
-  <p class="center" style="font-size:13px">שירים שתוסיפו כאן נשמרים רק בדפדפן הזה.</p>
-  <button class="next" id="addSong">+ הוספת שיר</button>
-  <div id="songList"></div>
+  <h2>יש את השיר?</h2>
+  <input id="sq" class="sq" type="search" placeholder="חפשו שיר, סרט, סדרה או משחק" autocomplete="off">
+  <p class="center sqinfo" id="sqInfo"></p>
+  <div id="sqRes"></div>
+  <div class="suggest" id="sugBox">
+    <b>לא מצאתם? הציעו אותו</b>
+    <input id="sugSong" placeholder="שם השיר" autocomplete="off">
+    <input id="sugSrc" placeholder="מאיזה סרט, סדרה או משחק" autocomplete="off">
+    <button class="next" id="sugSend" style="margin:6px 0 0">💡 שליחת ההצעה</button>
+  </div>
+  <div id="qaSongs" style="display:none">
+    <p class="center" style="font-size:13px;margin-top:14px">עריכה (מצב בדיקה): שירים שתוסיפו כאן נשמרים רק בדפדפן הזה.</p>
+    <button class="next" id="addSong">+ הוספת שיר</button>
+    <div id="songList"></div>
+  </div>
   <button class="ghost" id="closeSongs">סגירה</button>
 </div></div>
 
@@ -1411,10 +1426,14 @@ $("tvFlag").onclick=()=>{
 };
 /* testers' marks go straight to Inbal's Google Sheet (Apps Script web app) */
 const REPORT_URL = "https://script.google.com/macros/s/AKfycby8bYI2NHhbKtiaUNdYV4hplZHJ0IxfllWDIm5cKczpC1u1Fdp7ReKSwo3OtG1O1AQFpQ/exec";
+function sendReport(data){
+  if(!REPORT_URL) return false;
+  try{ fetch(REPORT_URL, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body: JSON.stringify(data)}).catch(()=>{}); }catch(e){ return false; }
+  return true;
+}
 function report(action, player){
-  if(!REPORT_URL || !cur) return;
-  try{ fetch(REPORT_URL, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"},
-    body: JSON.stringify({action, player, id:cur.id, source:cur.source||"", title:cur.title||""})}).catch(()=>{}); }catch(e){}
+  if(!cur) return;
+  sendReport({action, player, id:cur.id, source:cur.source||"", title:cur.title||""});
 }
 const brCount=()=>Object.keys(S.broken||{}).length;
 const songName=id=>{ const x=S.songs.find(z=>z.id===id); return x ? (x.source||"")+" – "+x.title : id; };
@@ -1455,7 +1474,30 @@ const fkey = f => f[0].toLowerCase()+f.slice(1);
 function renderSongList(){
   $("songList").innerHTML = S.songs.map(s=>`<div class="songitem"><div class="t">${s.check?'⚠️ ':''}${s.source?esc(s.source):'<span class="warn">חסרה תשובה</span>'}<small>${s.sourceEn&&s.sourceEn!==s.source?esc(s.sourceEn)+" · ":""}${esc(s.title)} · ${esc(s.year||"?")}</small></div><button data-id="${s.id}">עריכה</button></div>`).join("");
 }
-$("btnSongs").onclick = ()=>{ renderSongList(); show("songsOverlay"); };
+/* song search: check if a song is in the game, and suggest it if not */
+const norm = t => String(t||"").toLowerCase().replace(/[\u0591-\u05C7'"׳״`’.,:!?\-–()]/g,"").replace(/\s+/g," ").trim();
+function searchSongs(){
+  const q = norm($("sq").value), toks = q.split(" ").filter(Boolean);
+  if(!toks.length){ $("sqRes").innerHTML=""; $("sqInfo").textContent = `יש במשחק ${S.songs.length} שירים`; return; }
+  const sk = t => t.replace(/[יוא]/g,"");   // Hebrew spelling varies (טיטאניק / טייטניק), so also compare without י, ו, א
+  const hits = S.songs.filter(x=>{ const h = norm([x.title,x.artist,x.source,x.sourceEn].join(" ")), hs = sk(h);
+    return toks.every(t=>h.includes(t) || (sk(t).length>1 && hs.includes(sk(t)))); });
+  $("sqInfo").textContent = hits.length ? `נמצאו ${hits.length}` : "לא מצאנו. אפשר להציע אותו למטה 👇";
+  $("sqRes").innerHTML = hits.slice(0,30).map(x=>`<div class="songitem"><div class="t">✅ ${esc(x.source||"")}<small>♪ ${esc(x.title)}${x.artist?" · "+esc(x.artist):""}</small></div></div>`).join("");
+  if(!hits.length && !$("sugSrc").value) $("sugSrc").value = $("sq").value.trim();
+}
+$("sq").oninput = searchSongs;
+$("sugSend").onclick = ()=>{
+  const song=$("sugSong").value.trim(), src=$("sugSrc").value.trim();
+  if(!song && !src){ toast("כתבו שם של שיר או של סרט"); return; }
+  if(!sendReport({action:"💡 הצעת שיר", player:"", id:"", source:src, title:song})){ toast("אי אפשר לשלוח כרגע"); return; }
+  $("sugSong").value=""; $("sugSrc").value=""; toast("תודה! ההצעה נשלחה 💜");
+};
+$("btnSongs").onclick = ()=>{
+  $("qaSongs").style.display = QA_ALLOWED ? "" : "none";
+  if(QA_ALLOWED) renderSongList();
+  $("sq").value=""; searchSongs(); show("songsOverlay");
+};
 $("closeSongs").onclick = ()=>hide("songsOverlay");
 $("songList").onclick = e=>{ const id=e.target.dataset.id; if(id) openEdit(id); };
 $("addSong").onclick = ()=>openEdit(null);
