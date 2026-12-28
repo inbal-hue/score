@@ -1413,9 +1413,8 @@ $("tvFlag").onclick=()=>{
 const REPORT_URL = "https://script.google.com/macros/s/AKfycby8bYI2NHhbKtiaUNdYV4hplZHJ0IxfllWDIm5cKczpC1u1Fdp7ReKSwo3OtG1O1AQFpQ/exec";
 function report(action, player){
   if(!REPORT_URL || !cur) return;
-  if(!S.dev){ S.dev = Math.random().toString(36).slice(2,8); save(); }
   try{ fetch(REPORT_URL, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"},
-    body: JSON.stringify({dev:S.dev, action, player, id:cur.id, source:cur.source||"", title:cur.title||""})}).catch(()=>{}); }catch(e){}
+    body: JSON.stringify({action, player, id:cur.id, source:cur.source||"", title:cur.title||""})}).catch(()=>{}); }catch(e){}
 }
 const brCount=()=>Object.keys(S.broken||{}).length;
 const songName=id=>{ const x=S.songs.find(z=>z.id===id); return x ? (x.source||"")+" – "+x.title : id; };
