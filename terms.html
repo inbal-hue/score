@@ -14,10 +14,12 @@
   hr{border:0;border-top:1px solid #4b4196;margin:36px 0}
   a{color:#ffd23f}
   [lang=en]{direction:ltr;text-align:left}
+  .back{position:sticky;top:0;display:inline-block;margin:12px 0 0 0;padding:10px 18px;border-radius:999px;background:#ffd23f;color:#1b1640;font-weight:700;text-decoration:none;z-index:5}
 </style>
 </head>
 <body>
 <main>
+  <a class="back" href="./" onclick="if(history.length>1&&document.referrer.includes(location.host)){history.back();return false}">→ חזרה למשחק</a>
   <section lang="he">
     <h1>SCORE! – תנאי שימוש</h1>
     <p class="muted">עודכן לאחרונה: 28 בנובמבר 2026</p>
@@ -87,6 +89,7 @@
     <h2>Changes, law and contact</h2>
     <p>We may update these terms from time to time; the current version will be posted on this page. These terms are governed by the laws of the State of Israel. For questions, use the contact email listed on SCORE!'s Google Play page.</p>
   </section>
+  <a class="back" href="./" onclick="if(history.length>1&&document.referrer.includes(location.host)){history.back();return false}">→ חזרה למשחק</a>
 </main>
 </body>
 </html>
