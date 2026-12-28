@@ -854,8 +854,21 @@ function unlockPlayer(){
   try{ player.src = SILENT; const p = player.play(); if(p) p.then(()=>player.pause()).catch(()=>{ unlocked=false; }); }catch(e){ unlocked=false; }
 }
 ["pointerdown","touchend","click"].forEach(ev=>document.addEventListener(ev, unlockPlayer, {capture:true, passive:true}));
+/* a short silence before each line: phones and bluetooth speakers need a moment to wake their sound output,
+   and without it the first word gets swallowed */
+const LEAD = (()=>{ const sr=8000, n=Math.round(sr*.35), buf=new ArrayBuffer(44+n*2), d=new DataView(buf);
+  const w=(o,t)=>{ for(let i=0;i<t.length;i++) d.setUint8(o+i,t.charCodeAt(i)); };
+  w(0,"RIFF"); d.setUint32(4,36+n*2,true); w(8,"WAVEfmt "); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true);
+  d.setUint32(24,sr,true); d.setUint32(28,sr*2,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,"data"); d.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([buf],{type:"audio/wav"})); })();
 async function playEl(bufs, v){
   const turn = ++playTurn;
+  try{
+    const a = player; voiceEl = a; a.playbackRate = 1; a.src = LEAD;
+    await a.play();
+    await Promise.race([new Promise(r=>{ a.onended=r; a.onerror=r; a.onpause=r; }), new Promise(r=>setTimeout(r,600))]);
+    a.onended=a.onerror=a.onpause=null;
+  }catch(e){}
   for(const b of bufs){
     if(turn!==playTurn) return;
     const url = URL.createObjectURL(new Blob([b], {type:"audio/mpeg"}));
@@ -878,7 +891,7 @@ async function playWA(bufs, v){
   const ctx = audio();
   if(ctx.state!=="running"){ try{ await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,300))]); }catch(e){} }
   if(ctx.state!=="running") throw new Error("audio asleep");
-  let t = ctx.currentTime + .05;
+  let t = ctx.currentTime + .3;   // room for the sound output to wake before the first word
   for(const b of bufs){
     const ab = await ctx.decodeAudioData(b.slice(0));
     const src = ctx.createBufferSource(); src.buffer = ab;
@@ -921,7 +934,7 @@ function prefetchVoice(){
   Object.values(LINES).flat().forEach(l=>{ if(l.includes("{T}")) [S.nameA, S.nameB].forEach(n=>lines.push(l.replace("{T}", n))); else lines.push(l); });
   lines.forEach((l,i)=>setTimeout(()=>cloudClip(l, v).catch(()=>{}), i*120));
 }
-$("btnVoice").onclick = ()=>{ S.voice=!S.voice; save(); renderAll(); if(S.voice) announce("הקריין כאן!"); };
+$("btnVoice").onclick = ()=>{ voiceButtons(curVoice().key); show("voiceOverlay"); };   // change the announcer mid-game
 
 /* ---------- scoring ---------- */
 /* the announcer reacts to how the game is going */
@@ -1266,7 +1279,7 @@ function voiceButtons(sel){
   $("voiceList").innerHTML = VOICES.map(v=>`<button data-v="${v.key}" class="${v.key===sel?"on":""}">${ANN_ART[v.key] ? `<img class="vface" alt="" src="${ANN_ART[v.key]}">` : `<span class="ico sm">${v.ico}</span>`}${v.label}</button>`).join("");
   $("voiceList").querySelectorAll("button").forEach(b=>b.onclick=()=>{
     $("voiceList").querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b));
-    const n = $("stA").value.trim() || "הסגולים";
+    const n = $("stA").value.trim() || S.nameA || "הסגולים";
     if(b.dataset.v!=="off") announce(sayPoint(n), false, b.dataset.v);
   });
 }
@@ -1282,7 +1295,7 @@ $("startVoice").onclick = ()=>{ voiceButtons(curVoice().key); show("voiceOverlay
 $("voiceSave").onclick = ()=>{
   const k = segGet("voiceList") || VOICES[0].key;
   if(k==="off") S.voice=false; else { S.voice=true; S.announcer=k; }
-  save(); voiceSummary(); renderAll(); hide("voiceOverlay"); stopVoice();
+  save(); voiceSummary(); renderAll(); hide("voiceOverlay"); stopVoice(); prefetchVoice();
 };
 $("voiceOverlay").onclick = e=>{ if(e.target.id==="voiceOverlay") hide("voiceOverlay"); };
 const teamIn = (id,def) => $(id).value.trim() || def;
